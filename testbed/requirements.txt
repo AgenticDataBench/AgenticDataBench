@@ -6,6 +6,7 @@ requests
 # Data processing
 pandas
 numpy
+scipy  # row pairing in the record-aligned CSV comparison (compare_csv with key_columns)
 
 # Visualization
 matplotlib

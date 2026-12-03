@@ -100,15 +100,16 @@ Plotprocess.plot_process(fig, "{image_file_names[0]}")
     def _write_wrapper_script(self):
         # Read API config from utils.config (LLM settings live there).
         # Build TOML config for ~/.codex/config.toml
-        # Codex CLI requires model_providers section with wire_api="chat"
-        # for non-OpenAI providers (e.g., DashScope)
+        # Non-OpenAI providers (e.g., DashScope) need a model_providers section.
+        # wire_api="responses": recent Codex CLI releases
+        # only speak the Responses API, so the provider must serve POST <base_url>/responses.
         config_toml = f'''model_provider = "DashScope"
 
 [model_providers.DashScope]
 name = "DashScope"
 base_url = "{OPENAI_API_BASE}"
 env_key = "OPENAI_API_KEY"
-wire_api = "chat"
+wire_api = "responses"
 '''
 
         wrapper_code = f'''#!/usr/bin/env python3

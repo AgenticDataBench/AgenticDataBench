@@ -21,7 +21,10 @@ RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && rm -rf /var/lib/apt/lists/*
 
 # Install OpenAI Codex CLI
-RUN npm install -g @openai/codex@0.80.0
+# Defaults to the latest release. To pin a version for
+# reproducibility: docker build --build-arg CODEX_VERSION=0.169.0 -t codex .
+ARG CODEX_VERSION=latest
+RUN npm install -g @openai/codex@${CODEX_VERSION}
 
 # Upgrade pip and install Python packages
 RUN pip install --upgrade pip
