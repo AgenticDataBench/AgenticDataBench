@@ -12,7 +12,8 @@ from .image import (
 )
 
 from .ml import (
-    compare_model
+    compare_model,
+    compare_predictions
 )
 
 from .myjson import (

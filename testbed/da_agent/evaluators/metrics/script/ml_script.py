@@ -728,6 +728,78 @@ class CalculateML:
         return (score, output)
     
     @staticmethod
+    def _paired_numeric(result, gold, output):
+        """Flatten result and gold to aligned float vectors, or return None after recording why not."""
+        try:
+            result_np = np.asarray(pd.to_numeric(pd.Series(np.asarray(result, dtype=object).ravel()), errors='coerce'), dtype=float)
+            gold_np = np.asarray(pd.to_numeric(pd.Series(np.asarray(gold, dtype=object).ravel()), errors='coerce'), dtype=float)
+        except Exception as e:
+            output['errors'].append(f'values cannot be converted to numbers, because {str(e)}')
+            return None
+        if result_np.shape != gold_np.shape:
+            output['errors'].append(f'result has {result_np.size} values but gold has {gold_np.size}')
+            return None
+        keep = np.isfinite(gold_np)
+        if not np.isfinite(result_np[keep]).all():
+            output['errors'].append('result has missing or non-numeric values where gold has numbers')
+            return None
+        if keep.sum() < 2:
+            output['errors'].append('fewer than two paired values, correlation is undefined')
+            return None
+        return result_np[keep], gold_np[keep]
+
+    @staticmethod
+    def calculate_pearson(result, gold, task_type: Optional[str] = None, **kwargs):
+        """Pearson correlation between the aligned result and gold values (higher is better, 1.0 is a perfect linear match)."""
+        output = {'errors': []}
+        paired = CalculateML._paired_numeric(result, gold, output)
+        if paired is None:
+            return (0.0, output)
+        result_np, gold_np = paired
+        if np.allclose(result_np, gold_np, rtol=1e-12, atol=1e-12):
+            return (1.0, output)  # identical vectors, including constant ones
+        if np.std(result_np) == 0 or np.std(gold_np) == 0:
+            output['errors'].append('correlation is undefined because one side is constant')
+            return (0.0, output)
+        return (float(np.corrcoef(result_np, gold_np)[0, 1]), output)
+
+    @staticmethod
+    def calculate_spearman(result, gold, task_type: Optional[str] = None, **kwargs):
+        """Spearman rank correlation between the aligned result and gold values (higher is better)."""
+        output = {'errors': []}
+        paired = CalculateML._paired_numeric(result, gold, output)
+        if paired is None:
+            return (0.0, output)
+        result_np, gold_np = paired
+        if np.allclose(result_np, gold_np, rtol=1e-12, atol=1e-12):
+            return (1.0, output)
+        if np.std(result_np) == 0 or np.std(gold_np) == 0:
+            output['errors'].append('correlation is undefined because one side is constant')
+            return (0.0, output)
+        ranks = lambda values: pd.Series(values).rank(method='average').to_numpy()
+        return (float(np.corrcoef(ranks(result_np), ranks(gold_np))[0, 1]), output)
+
+    @staticmethod
+    def calculate_adjusted_rand(result, gold, task_type: Optional[str] = None, **kwargs):
+        """
+        Adjusted Rand index between two labelings of the same rows (higher is better).
+        It compares the partitions only, so cluster ids that are merely renamed score 1.0.
+        """
+        from sklearn.metrics import adjusted_rand_score
+        output = {'errors': []}
+        result_labels = [str(x).strip().lower() for x in np.asarray(result, dtype=object).ravel()]
+        gold_labels = [str(x).strip().lower() for x in np.asarray(gold, dtype=object).ravel()]
+        if len(result_labels) != len(gold_labels):
+            output['errors'].append(f'result has {len(result_labels)} labels but gold has {len(gold_labels)}')
+            return (0.0, output)
+        try:
+            score = adjusted_rand_score(gold_labels, result_labels)
+        except Exception as e:
+            output['errors'].append(f'fail to calculate adjusted Rand index: {str(e)}')
+            return (0.0, output)
+        return (float(score), output)
+
+    @staticmethod
     def calculate_crps(result:Type[pd.DataFrame], gold: Type[pd.DataFrame],
     task_type: Optional[str]=None, **kwargs):
         output = {'errors': []}

@@ -67,6 +67,16 @@ class ImageTest:
                 error_detail = f"Result colors {result_fig} (RGB: {result_fig_rgb}) do not match expected colors {gold_fig} (RGB: {gold_fig_rgb})."
                 logging.warning(f"{prefix}color mismatch: {error_detail}")
                 return (0.0, {key: False}, f"{prefix}color mismatch: {error_detail}")
+        elif key == 'color_count':
+            # How many distinct colours the plot uses. Unlike 'color' this accepts any
+            # palette, and still tells apart a plot coloured by category from one drawn
+            # in a single colour.
+            result_n, gold_n = len(set(result.get('color', []))), len(set(gold.get('color', [])))
+            if result_n == gold_n:
+                return (1.0, {key: True}, "")
+            error_detail = f"Result uses {result_n} distinct colors, but expected {gold_n}. The groups shown by color do not match."
+            logging.warning(f"{prefix}color count mismatch: {error_detail}")
+            return (0.0, {key: False}, f"{prefix}color count mismatch: {error_detail}")
         elif key == 'type':
             result_fig, gold_fig = result.get(key, ''), gold.get(key, '')
             if result_fig.lower() == gold_fig.lower():
@@ -105,16 +115,58 @@ class ImageTest:
                 return (0.0, {key: False}, f"{prefix}{error_detail}")
         else:
             raise \
-            ValueError(f'please check your key: {key}, it must in [figsize, type, labels, x_label, y_label, graph_title, legend_title, color, xtick_labels, ytick_lables]')
+            ValueError(f'please check your key: {key}, it must in [figsize, type, labels, x_label, y_label, graph_title, legend_title, color, color_count, xtick_labels, ytick_lables]')
             
     @classmethod
     def scale_to_percentage(cls, arr):
-        total_sum = np.sum(arr)
+        # Missing values are left out of the total. With a plain sum a single NaN turns
+        # the whole scaled array into NaN, and two all-NaN arrays then compare equal.
+        total_sum = np.nansum(arr)
         return arr / total_sum
 
     @classmethod
+    def rows_match(cls, hyp_np: np.ndarray, ref_np: np.ndarray, tol=1e-2, rtol=1e-5) -> bool:
+        """
+        Whether the rows of hyp_np are the rows of ref_np in some order, each row being
+        compared as a whole (a scatter point with both coordinates, a line with all its
+        values, a group of bars).
+        """
+        hyp = np.asarray(hyp_np, dtype=float).reshape(len(hyp_np), -1)
+        ref = np.asarray(ref_np, dtype=float).reshape(len(ref_np), -1)
+        n = len(ref)
+        if n <= 1:
+            return bool(np.allclose(hyp, ref, atol=tol, rtol=rtol, equal_nan=True))
+
+        def in_sorted_order(rows, decimals):
+            keys = np.round(rows, decimals)
+            keys = np.where(np.isnan(keys), np.inf, keys)
+            return rows[np.lexsort(keys[:, ::-1].T)]
+
+        # Sorting both sides lines the rows up when the data is equal up to float noise.
+        tol_decimals = max(0, int(round(-np.log10(tol)))) if tol > 0 else 9
+        for decimals in (9, 6, tol_decimals):
+            if np.allclose(in_sorted_order(hyp, decimals), in_sorted_order(ref, decimals), atol=tol, rtol=rtol, equal_nan=True):
+                return True
+        if n * n > 4_000_000:
+            return False
+        # Otherwise look for a one-to-one pairing of rows that are close as a whole.
+        from scipy.optimize import linear_sum_assignment
+        close = np.zeros((n, n), dtype=bool)
+        for i in range(n):
+            close[i] = np.isclose(hyp, ref[i], atol=tol, rtol=rtol, equal_nan=True).all(axis=1)
+        pairs = linear_sum_assignment(close, maximize=True)
+        return bool(close[pairs].all())
+
+    @classmethod
     def compare_numpy(cls, hyp_np: np.ndarray,
-        ref_np: np.ndarray, tol=1e-2, is_sacle: bool=False, subplot_name: str = ""):
+        ref_np: np.ndarray, tol=1e-2, is_sacle: bool=False, subplot_name: str = "", data_match: str = 'sorted', rtol: float = 1e-5):
+        """
+        tol, rtol: absolute and relative tolerance; values a and b agree when |a - b| <= tol + rtol * |b|.
+        data_match:
+            'sorted' - values are sorted inside each column before comparing (default);
+            'rows'   - rows are kept whole and matched to the gold rows in any order;
+            'exact'  - arrays are compared element by element in place.
+        """
         errors = []
 
         # Check shape mismatch
@@ -125,18 +177,43 @@ class ImageTest:
             return False, errors
 
         if is_sacle:
+            totals = [np.nansum(hyp_np), np.nansum(ref_np)]
+            if not all(np.isfinite(total) and total != 0 for total in totals):
+                errors.append(f"{subplot_name}Data cannot be compared as proportions because its total is zero or not finite.")
+                return False, errors
             hyp_np_scaled = cls.scale_to_percentage(hyp_np)
             ref_np_scaled = cls.scale_to_percentage(ref_np)
         else:
             hyp_np_scaled = hyp_np.copy()
             ref_np_scaled = ref_np.copy()
 
-        hyp_np_sorted = np.sort(hyp_np_scaled, axis=0).reshape(hyp_np_scaled.shape)
-        ref_np_sorted = np.sort(ref_np_scaled, axis=0).reshape(ref_np_scaled.shape)
+        if data_match in ('rows', 'exact'):
+            if is_sacle:
+                # Bring the result to the gold's scale and compare in the gold's own units,
+                # with the same tolerance as the unscaled comparison.
+                hyp_np_scaled = hyp_np * (totals[1] / totals[0])
+                ref_np_scaled = ref_np.copy()
+            hyp_np_sorted, ref_np_sorted = hyp_np_scaled, ref_np_scaled
+            if data_match == 'rows':
+                matched = cls.rows_match(hyp_np_scaled, ref_np_scaled, tol, rtol)
+            else:
+                matched = bool(np.allclose(hyp_np_scaled, ref_np_scaled, atol=tol, rtol=rtol, equal_nan=True))
+            if matched:
+                return True, errors
+        else:
+            hyp_np_sorted = np.sort(hyp_np_scaled, axis=0).reshape(hyp_np_scaled.shape)
+            ref_np_sorted = np.sort(ref_np_scaled, axis=0).reshape(ref_np_scaled.shape)
 
-        # Check if arrays are close
-        if np.allclose(hyp_np_sorted, ref_np_sorted, atol=tol, equal_nan=True):
-            return True, errors
+            # Check if arrays are close
+            if np.allclose(hyp_np_sorted, ref_np_sorted, atol=tol, rtol=rtol, equal_nan=True):
+                if not is_sacle:
+                    return True, errors
+                # Shares of the total are at most 1/size on average, so with many values the
+                # absolute tolerance above exceeds every share and accepts any data at all.
+                # Also require each share to be within 10% of the gold share (with a floor of
+                # tol/size); figures with few values are judged exactly as before.
+                if np.allclose(hyp_np_sorted, ref_np_sorted, rtol=0.1, atol=tol / max(ref_np_sorted.size, 1), equal_nan=True):
+                    return True, errors
 
         # If not close, generate detailed error information about distribution differences
         scale_text = " (normalized to percentage)" if is_sacle else ""
@@ -253,7 +330,15 @@ class ImageTest:
         return (1.0, {'img': True}) if score == float(len(golds)) else (0.0, {'img': False})
 
     @classmethod
-    def test_numpy(cls, result_np: str, gold_np: str):
+    def test_numpy(cls, result_np: str, gold_np: str, scale_invariant: bool = True, data_match: str = 'sorted', abs_tol: float = 1e-2, rel_tol: float = 1e-5):
+        """
+        Compare the plotted data of two figures (see compare_numpy for data_match).
+
+        With scale_invariant=True a subplot also passes when its data equals the gold
+        data after both are divided by their own sum, so plots that differ by a constant
+        factor are treated as equal. Set it to False when the task fixes the unit of the
+        plotted quantity (counts, prices, ...) and only the absolute values are correct.
+        """
         if not os.path.exists(result_np):
             return {'score': 0.0, 'subplot_matches': {'single': False}, 'errors': ['Result numpy file not found']}
         assert os.path.exists(gold_np), f'the gold file {gold_np} does not exist'
@@ -294,8 +379,11 @@ class ImageTest:
                         subplot_matches[subplot_key] = False
                         continue
 
-                    finds, data_errors = cls.compare_numpy(hyp_np=result_arr, ref_np=gold_arr, is_sacle=False, subplot_name=f"Subplot '{subplot_key}': ")
-                    scale_finds, scale_errors = cls.compare_numpy(hyp_np=result_arr, ref_np=gold_arr, is_sacle=True, subplot_name=f"Subplot '{subplot_key}': ")
+                    finds, data_errors = cls.compare_numpy(hyp_np=result_arr, ref_np=gold_arr, is_sacle=False, subplot_name=f"Subplot '{subplot_key}': ", data_match=data_match, tol=abs_tol, rtol=rel_tol)
+                    if scale_invariant:
+                        scale_finds, scale_errors = cls.compare_numpy(hyp_np=result_arr, ref_np=gold_arr, is_sacle=True, subplot_name=f"Subplot '{subplot_key}': ", data_match=data_match, tol=abs_tol, rtol=rel_tol)
+                    else:
+                        scale_finds, scale_errors = False, []
 
                     # Subplot matches if either data or scale_data matches
                     subplot_matches[subplot_key] = finds or scale_finds
@@ -325,8 +413,11 @@ class ImageTest:
             return {'score': 0.0, 'subplot_matches': {'single': False},
                     'errors': [f"Shape mismatch: result {results.shape}, expected {golds.shape}"]}
 
-        finds, data_errors = cls.compare_numpy(hyp_np=results, ref_np=golds, is_sacle=False)
-        scale_finds, scale_errors = cls.compare_numpy(hyp_np=results, ref_np=golds, is_sacle=True)
+        finds, data_errors = cls.compare_numpy(hyp_np=results, ref_np=golds, is_sacle=False, data_match=data_match, tol=abs_tol, rtol=rel_tol)
+        if scale_invariant:
+            scale_finds, scale_errors = cls.compare_numpy(hyp_np=results, ref_np=golds, is_sacle=True, data_match=data_match, tol=abs_tol, rtol=rel_tol)
+        else:
+            scale_finds, scale_errors = False, []
 
         all_errors = []
         if not finds:
@@ -413,12 +504,26 @@ class ImageTest:
             final_score = 1.0 if scores == float(total_keys) else 0.0
             return (final_score, output_dict, {'subplot_scores': {'single': final_score}, 'errors': errors})
         
-def compare_image(output_file_name: str, gold_file_name: str, calculate_columns: list[str] = ['type']) -> Dict[str, Any]:
+def compare_image(output_file_name: str, gold_file_name: str, calculate_columns: list[str] = ['type'], scale_invariant: bool = True, data_match: str = 'sorted', abs_tol: float = 1e-2, rel_tol: float = 1e-5) -> Dict[str, Any]:
     """
     @args:
         output_file_name(str): the pred image file
         gold_file_name(str): the gold image file
-        option(dict): the configuration dictionary
+        calculate_columns(list[str]): the figure properties to compare. Besides the textual
+            ones, 'color' requires the same palette and 'color_count' only the same number
+            of distinct colours (use it when colour encodes groups and any palette is fine).
+        scale_invariant(bool): whether plotted data that equals the gold data up to a constant
+            factor is accepted. Keep True for plots where only proportions matter; set False
+            when the task fixes the unit of the plotted quantity, so that the absolute values
+            are compared.
+        data_match(str): how the plotted data is lined up before comparing.
+            'sorted' (default) sorts the values inside each column, which forgets which
+            values belonged together; 'rows' keeps every row whole (a scatter point, a
+            line, a group of bars) and matches rows in any order; 'exact' compares in place.
+        abs_tol, rel_tol(float): plotted values a (output) and b (gold) agree when
+            |a - b| <= abs_tol + rel_tol * |b|. The defaults (0.01 absolute) suit data of
+            ordinary magnitude; for small values such as densities or probabilities pass a
+            smaller abs_tol together with a rel_tol, otherwise every value passes.
 
     Scoring logic:
         - For each subplot: score = 1 if both info AND data match, else 0
@@ -454,8 +559,20 @@ def compare_image(output_file_name: str, gold_file_name: str, calculate_columns:
         output['meaning'] = f"Image pixel comparison: {' AND '.join(meaning_parts)}"
         return output
 
-    numpy_result = ImageTest.test_numpy(result_np=result_npy, gold_np=gold_npy)
+    if data_match not in ('sorted', 'rows', 'exact'):
+        raise ValueError(f"data_match must be 'sorted', 'rows' or 'exact', got {data_match!r}")
+    numpy_result = ImageTest.test_numpy(result_np=result_npy, gold_np=gold_npy, scale_invariant=scale_invariant, data_match=data_match, abs_tol=abs_tol, rel_tol=rel_tol)
     numpy_subplot_matches = numpy_result.get('subplot_matches', {'single': False})
+
+    # Subplots for which the gold figure has no extracted data at all (the extractor
+    # returns nothing for some plot kinds). There is nothing to compare for them.
+    gold_data_keys = None
+    try:
+        gold_arrays = np.load(gold_npy, allow_pickle=True).item()
+        if isinstance(gold_arrays, dict):
+            gold_data_keys = set(gold_arrays.keys())
+    except Exception:
+        pass
     errors = numpy_result.get('errors', [])
 
     meaning_parts = []
@@ -479,7 +596,10 @@ def compare_image(output_file_name: str, gold_file_name: str, calculate_columns:
         all_subplot_keys = set(numpy_subplot_matches.keys()) | set(info_subplot_scores.keys())
 
         for subplot_key in all_subplot_keys:
-            numpy_match = numpy_subplot_matches.get(subplot_key, False)
+            numpy_match = numpy_subplot_matches.get(subplot_key)
+            if numpy_match is None:
+                numpy_match = (gold_data_keys is not None and subplot_key.startswith('subplot_')
+                               and subplot_key not in gold_data_keys)
             info_match = info_subplot_scores.get(subplot_key, 0.0) == 1.0
             # Subplot scores 1 only if both match
             combined_subplot_scores[subplot_key] = 1.0 if (numpy_match and info_match) else 0.0
