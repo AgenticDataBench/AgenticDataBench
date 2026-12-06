@@ -36,24 +36,6 @@
     "is_max_increase":false
   },
   {
-    "borough":"EWR",
-    "month":1,
-    "avg_trip_distance":5.77,
-    "avg_total_fare":99.18,
-    "trip_count":49,
-    "absolute_increase":-5.85,
-    "is_max_increase":false
-  },
-  {
-    "borough":"EWR",
-    "month":2,
-    "avg_trip_distance":7.01,
-    "avg_total_fare":93.33,
-    "trip_count":57,
-    "absolute_increase":-5.85,
-    "is_max_increase":false
-  },
-  {
     "borough":"Manhattan",
     "month":1,
     "avg_trip_distance":2.31,

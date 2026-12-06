@@ -1,0 +1,41 @@
+{
+  "overall": {
+    "MAE": 12486.3212,
+    "RMSE": 26305.5941,
+    "R\u00b2": 0.2958,
+    "correlation": 0.5775
+  },
+  "per_borough": {
+    "Queens": {
+      "MAE": 7172.1123,
+      "RMSE": 24603.0225,
+      "R\u00b2": -0.0083,
+      "correlation": 0.0899
+    },
+    "Bronx": {
+      "MAE": 2619.7745,
+      "RMSE": 6873.7336,
+      "R\u00b2": -995.42,
+      "correlation": -0.23
+    },
+    "Manhattan": {
+      "MAE": 28887.1426,
+      "RMSE": 42458.1408,
+      "R\u00b2": -0.049,
+      "correlation": 0.5441
+    },
+    "Staten Island": {
+      "MAE": 3003.3777,
+      "RMSE": 5332.7162,
+      "R\u00b2": -122509.9834,
+      "correlation": 0.1732
+    },
+    "Brooklyn": {
+      "MAE": 10398.2821,
+      "RMSE": 15104.6648,
+      "R\u00b2": -266.6791,
+      "correlation": 0.3127
+    }
+  },
+  "best_silhouette_score": 0.3675
+}

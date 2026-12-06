@@ -1,0 +1,206 @@
+pickup_borough,dropoff_borough,nyc_trip_count,ncr_pickup_location,ncr_drop_location,ncr_ride_count,analog_confidence_score
+Queens,Manhattan,1581742,Dwarka Sector 21,Barakhamba Road,7,0.2967
+Queens,Manhattan,1581742,Dwarka Sector 21,Pragati Maidan,6,0.2967
+Queens,Manhattan,1581742,Dwarka Sector 21,AIIMS,6,0.2967
+Queens,Manhattan,1581742,Dwarka Sector 21,Central Secretariat,6,0.2967
+Queens,Manhattan,1581742,Dwarka Sector 21,Connaught Place,6,0.2967
+Queens,Manhattan,1581742,Dwarka Sector 21,Saket A Block,5,0.2967
+Queens,Manhattan,1581742,Dwarka Sector 21,Saket,4,0.2967
+Manhattan,Queens,802525,Connaught Place,Dwarka Sector 21,10,0.2967
+Manhattan,Queens,802525,Barakhamba Road,Dwarka Sector 21,9,0.2967
+Manhattan,Queens,802525,AIIMS,Dwarka Sector 21,6,0.2967
+Manhattan,Queens,802525,Saket,Dwarka Sector 21,5,0.2967
+Manhattan,Queens,802525,Saket A Block,Dwarka Sector 21,5,0.2967
+Manhattan,Queens,802525,Central Secretariat,Dwarka Sector 21,3,0.2967
+Manhattan,Queens,802525,Pragati Maidan,Dwarka Sector 21,1,0.2967
+Manhattan,Brooklyn,548336,Saket,Faridabad Sector 15,9,0.3133
+Manhattan,Brooklyn,548336,Connaught Place,Noida Sector 62,8,0.3133
+Manhattan,Brooklyn,548336,Saket,Noida Sector 18,7,0.3133
+Manhattan,Brooklyn,548336,AIIMS,Noida Sector 18,7,0.3133
+Manhattan,Brooklyn,548336,Barakhamba Road,Noida Sector 62,6,0.3133
+Manhattan,Brooklyn,548336,Barakhamba Road,Noida Sector 18,6,0.3133
+Manhattan,Brooklyn,548336,AIIMS,Faridabad Sector 15,6,0.3133
+Manhattan,Brooklyn,548336,Pragati Maidan,Noida Sector 18,6,0.3133
+Manhattan,Brooklyn,548336,Pragati Maidan,Noida Sector 62,5,0.3133
+Manhattan,Brooklyn,548336,Central Secretariat,Faridabad Sector 15,5,0.3133
+Manhattan,Brooklyn,548336,Barakhamba Road,Faridabad Sector 15,5,0.3133
+Manhattan,Brooklyn,548336,Pragati Maidan,Faridabad Sector 15,4,0.3133
+Manhattan,Brooklyn,548336,Central Secretariat,Noida Sector 18,4,0.3133
+Manhattan,Brooklyn,548336,Central Secretariat,Noida Sector 62,4,0.3133
+Manhattan,Brooklyn,548336,Saket A Block,Noida Sector 62,4,0.3133
+Manhattan,Brooklyn,548336,Saket A Block,Noida Sector 18,4,0.3133
+Manhattan,Brooklyn,548336,Saket,Noida Sector 62,4,0.3133
+Manhattan,Brooklyn,548336,Connaught Place,Noida Sector 18,3,0.3133
+Manhattan,Brooklyn,548336,Connaught Place,Faridabad Sector 15,3,0.3133
+Manhattan,Brooklyn,548336,AIIMS,Noida Sector 62,3,0.3133
+Manhattan,Brooklyn,548336,Saket A Block,Faridabad Sector 15,2,0.3133
+Queens,Brooklyn,421718,IGI Airport,Noida Sector 62,7,0.3267
+Queens,Brooklyn,421718,IGI Airport,Noida Sector 18,3,0.3267
+Queens,Brooklyn,421718,IGI Airport,Faridabad Sector 15,3,0.3267
+Brooklyn,Manhattan,132534,Noida Sector 18,Saket,9,0.3133
+Brooklyn,Manhattan,132534,Noida Sector 62,Connaught Place,9,0.3133
+Brooklyn,Manhattan,132534,Noida Sector 62,Pragati Maidan,8,0.3133
+Brooklyn,Manhattan,132534,Faridabad Sector 15,Barakhamba Road,7,0.3133
+Brooklyn,Manhattan,132534,Noida Sector 62,Barakhamba Road,6,0.3133
+Brooklyn,Manhattan,132534,Noida Sector 18,AIIMS,6,0.3133
+Brooklyn,Manhattan,132534,Noida Sector 18,Saket A Block,6,0.3133
+Brooklyn,Manhattan,132534,Noida Sector 18,Central Secretariat,5,0.3133
+Brooklyn,Manhattan,132534,Noida Sector 62,Saket,5,0.3133
+Brooklyn,Manhattan,132534,Faridabad Sector 15,AIIMS,5,0.3133
+Brooklyn,Manhattan,132534,Faridabad Sector 15,Connaught Place,5,0.3133
+Brooklyn,Manhattan,132534,Faridabad Sector 15,Saket A Block,5,0.3133
+Brooklyn,Manhattan,132534,Noida Sector 18,Connaught Place,4,0.3133
+Brooklyn,Manhattan,132534,Faridabad Sector 15,Pragati Maidan,4,0.3133
+Brooklyn,Manhattan,132534,Faridabad Sector 15,Saket,4,0.3133
+Brooklyn,Manhattan,132534,Noida Sector 62,AIIMS,3,0.3133
+Brooklyn,Manhattan,132534,Faridabad Sector 15,Central Secretariat,2,0.3133
+Brooklyn,Manhattan,132534,Noida Sector 18,Barakhamba Road,2,0.3133
+Brooklyn,Manhattan,132534,Noida Sector 62,Central Secretariat,2,0.3133
+Brooklyn,Manhattan,132534,Noida Sector 62,Saket A Block,1,0.3133
+Brooklyn,Manhattan,132534,Noida Sector 18,Pragati Maidan,1,0.3133
+Manhattan,Bronx,87622,AIIMS,Ashok Park Main,12,0.1667
+Manhattan,Bronx,87622,Central Secretariat,Rohini East,8,0.1667
+Manhattan,Bronx,87622,Saket A Block,Jahangirpuri,8,0.1667
+Manhattan,Bronx,87622,Saket,Jahangirpuri,8,0.1667
+Manhattan,Bronx,87622,AIIMS,Rohini,8,0.1667
+Manhattan,Bronx,87622,Barakhamba Road,Ashok Park Main,8,0.1667
+Manhattan,Bronx,87622,AIIMS,Rohini East,8,0.1667
+Manhattan,Bronx,87622,AIIMS,Model Town,7,0.1667
+Manhattan,Bronx,87622,Barakhamba Road,Ashok Vihar,7,0.1667
+Manhattan,Bronx,87622,Barakhamba Road,Rohini East,7,0.1667
+Manhattan,Bronx,87622,Barakhamba Road,Rohini,7,0.1667
+Manhattan,Bronx,87622,Pragati Maidan,Pitampura,7,0.1667
+Manhattan,Bronx,87622,Central Secretariat,Ashok Vihar,6,0.1667
+Manhattan,Bronx,87622,Central Secretariat,Rohini,6,0.1667
+Manhattan,Bronx,87622,Barakhamba Road,Rohini West,6,0.1667
+Manhattan,Bronx,87622,Connaught Place,Ashok Park Main,6,0.1667
+Manhattan,Bronx,87622,Connaught Place,Rohini West,6,0.1667
+Manhattan,Bronx,87622,Connaught Place,Rohini East,6,0.1667
+Manhattan,Bronx,87622,AIIMS,Rohini West,6,0.1667
+Manhattan,Bronx,87622,AIIMS,Pitampura,6,0.1667
+Manhattan,Bronx,87622,Saket,Rohini West,6,0.1667
+Manhattan,Bronx,87622,Saket A Block,Ashok Vihar,6,0.1667
+Manhattan,Bronx,87622,Saket,Ashok Park Main,6,0.1667
+Manhattan,Bronx,87622,Pragati Maidan,Jahangirpuri,5,0.1667
+Manhattan,Bronx,87622,Saket,Model Town,5,0.1667
+Manhattan,Bronx,87622,Saket A Block,Rohini West,5,0.1667
+Manhattan,Bronx,87622,Saket,Rohini,5,0.1667
+Manhattan,Bronx,87622,Saket A Block,Ashok Park Main,5,0.1667
+Manhattan,Bronx,87622,Central Secretariat,Ashok Park Main,5,0.1667
+Manhattan,Bronx,87622,Central Secretariat,Model Town,5,0.1667
+Manhattan,Bronx,87622,Barakhamba Road,Jahangirpuri,5,0.1667
+Manhattan,Bronx,87622,Connaught Place,Model Town,5,0.1667
+Manhattan,Bronx,87622,Connaught Place,Jahangirpuri,4,0.1667
+Manhattan,Bronx,87622,Saket,Ashok Vihar,4,0.1667
+Manhattan,Bronx,87622,AIIMS,Jahangirpuri,4,0.1667
+Manhattan,Bronx,87622,Connaught Place,Pitampura,4,0.1667
+Manhattan,Bronx,87622,Barakhamba Road,Model Town,4,0.1667
+Manhattan,Bronx,87622,Pragati Maidan,Ashok Park Main,4,0.1667
+Manhattan,Bronx,87622,Central Secretariat,Jahangirpuri,4,0.1667
+Manhattan,Bronx,87622,Saket,Rohini East,4,0.1667
+Manhattan,Bronx,87622,Saket A Block,Pitampura,4,0.1667
+Manhattan,Bronx,87622,Saket A Block,Rohini,4,0.1667
+Manhattan,Bronx,87622,Saket,Pitampura,4,0.1667
+Manhattan,Bronx,87622,Saket A Block,Model Town,3,0.1667
+Manhattan,Bronx,87622,Saket A Block,Rohini East,3,0.1667
+Manhattan,Bronx,87622,Connaught Place,Rohini,3,0.1667
+Manhattan,Bronx,87622,Connaught Place,Ashok Vihar,3,0.1667
+Manhattan,Bronx,87622,AIIMS,Ashok Vihar,3,0.1667
+Manhattan,Bronx,87622,Pragati Maidan,Ashok Vihar,3,0.1667
+Manhattan,Bronx,87622,Pragati Maidan,Rohini East,3,0.1667
+Manhattan,Bronx,87622,Pragati Maidan,Rohini,3,0.1667
+Manhattan,Bronx,87622,Barakhamba Road,Pitampura,3,0.1667
+Manhattan,Bronx,87622,Central Secretariat,Rohini West,3,0.1667
+Manhattan,Bronx,87622,Central Secretariat,Pitampura,2,0.1667
+Manhattan,Bronx,87622,Pragati Maidan,Model Town,2,0.1667
+Queens,Bronx,61811,IGI Airport,Rohini West,11,0.28
+Queens,Bronx,61811,IGI Airport,Jahangirpuri,5,0.28
+Queens,Bronx,61811,IGI Airport,Pitampura,5,0.28
+Queens,Bronx,61811,IGI Airport,Ashok Park Main,4,0.28
+Queens,Bronx,61811,IGI Airport,Rohini,4,0.28
+Queens,Bronx,61811,IGI Airport,Rohini East,4,0.28
+Queens,Bronx,61811,IGI Airport,Model Town,2,0.28
+Queens,Bronx,61811,IGI Airport,Ashok Vihar,2,0.28
+Brooklyn,Queens,48981,Noida Sector 62,IGI Airport,8,0.3267
+Brooklyn,Queens,48981,Noida Sector 18,IGI Airport,7,0.3267
+Brooklyn,Queens,48981,Faridabad Sector 15,IGI Airport,3,0.3267
+Bronx,Manhattan,42078,Jahangirpuri,Connaught Place,12,0.1667
+Bronx,Manhattan,42078,Model Town,Saket,12,0.1667
+Bronx,Manhattan,42078,Rohini West,Pragati Maidan,11,0.1667
+Bronx,Manhattan,42078,Jahangirpuri,Saket,8,0.1667
+Bronx,Manhattan,42078,Pitampura,AIIMS,8,0.1667
+Bronx,Manhattan,42078,Ashok Park Main,Saket,8,0.1667
+Bronx,Manhattan,42078,Ashok Park Main,Saket A Block,8,0.1667
+Bronx,Manhattan,42078,Model Town,Barakhamba Road,7,0.1667
+Bronx,Manhattan,42078,Rohini East,Saket,7,0.1667
+Bronx,Manhattan,42078,Jahangirpuri,Barakhamba Road,6,0.1667
+Bronx,Manhattan,42078,Model Town,Connaught Place,6,0.1667
+Bronx,Manhattan,42078,Rohini East,Saket A Block,6,0.1667
+Bronx,Manhattan,42078,Rohini East,Connaught Place,6,0.1667
+Bronx,Manhattan,42078,Ashok Park Main,AIIMS,6,0.1667
+Bronx,Manhattan,42078,Pitampura,Central Secretariat,6,0.1667
+Bronx,Manhattan,42078,Rohini,Saket A Block,6,0.1667
+Bronx,Manhattan,42078,Ashok Park Main,Pragati Maidan,6,0.1667
+Bronx,Manhattan,42078,Model Town,Pragati Maidan,6,0.1667
+Bronx,Manhattan,42078,Rohini,Central Secretariat,5,0.1667
+Bronx,Manhattan,42078,Rohini,AIIMS,5,0.1667
+Bronx,Manhattan,42078,Rohini,Saket,5,0.1667
+Bronx,Manhattan,42078,Pitampura,Pragati Maidan,5,0.1667
+Bronx,Manhattan,42078,Pitampura,Saket A Block,5,0.1667
+Bronx,Manhattan,42078,Jahangirpuri,Pragati Maidan,5,0.1667
+Bronx,Manhattan,42078,Jahangirpuri,Saket A Block,5,0.1667
+Bronx,Manhattan,42078,Jahangirpuri,Central Secretariat,5,0.1667
+Bronx,Manhattan,42078,Ashok Vihar,Saket A Block,5,0.1667
+Bronx,Manhattan,42078,Ashok Vihar,Pragati Maidan,5,0.1667
+Bronx,Manhattan,42078,Rohini East,Central Secretariat,4,0.1667
+Bronx,Manhattan,42078,Rohini East,AIIMS,4,0.1667
+Bronx,Manhattan,42078,Ashok Vihar,AIIMS,4,0.1667
+Bronx,Manhattan,42078,Pitampura,Connaught Place,4,0.1667
+Bronx,Manhattan,42078,Ashok Park Main,Central Secretariat,4,0.1667
+Bronx,Manhattan,42078,Ashok Park Main,Connaught Place,4,0.1667
+Bronx,Manhattan,42078,Rohini West,Barakhamba Road,4,0.1667
+Bronx,Manhattan,42078,Model Town,Saket A Block,4,0.1667
+Bronx,Manhattan,42078,Rohini East,Barakhamba Road,3,0.1667
+Bronx,Manhattan,42078,Rohini West,Connaught Place,3,0.1667
+Bronx,Manhattan,42078,Rohini West,AIIMS,3,0.1667
+Bronx,Manhattan,42078,Rohini West,Saket,3,0.1667
+Bronx,Manhattan,42078,Rohini,Connaught Place,3,0.1667
+Bronx,Manhattan,42078,Model Town,AIIMS,3,0.1667
+Bronx,Manhattan,42078,Ashok Vihar,Central Secretariat,3,0.1667
+Bronx,Manhattan,42078,Ashok Vihar,Connaught Place,3,0.1667
+Bronx,Manhattan,42078,Ashok Park Main,Barakhamba Road,3,0.1667
+Bronx,Manhattan,42078,Pitampura,Saket,3,0.1667
+Bronx,Manhattan,42078,Pitampura,Barakhamba Road,3,0.1667
+Bronx,Manhattan,42078,Ashok Vihar,Barakhamba Road,2,0.1667
+Bronx,Manhattan,42078,Ashok Vihar,Saket,2,0.1667
+Bronx,Manhattan,42078,Model Town,Central Secretariat,2,0.1667
+Bronx,Manhattan,42078,Rohini East,Pragati Maidan,2,0.1667
+Bronx,Manhattan,42078,Rohini West,Central Secretariat,2,0.1667
+Bronx,Manhattan,42078,Rohini West,Saket A Block,2,0.1667
+Bronx,Manhattan,42078,Rohini,Barakhamba Road,1,0.1667
+Bronx,Manhattan,42078,Rohini,Pragati Maidan,1,0.1667
+Bronx,Manhattan,42078,Jahangirpuri,AIIMS,1,0.1667
+Brooklyn,Bronx,8847,Faridabad Sector 15,Model Town,9,0.2133
+Brooklyn,Bronx,8847,Noida Sector 62,Ashok Park Main,7,0.2133
+Brooklyn,Bronx,8847,Noida Sector 62,Pitampura,6,0.2133
+Brooklyn,Bronx,8847,Noida Sector 18,Rohini East,6,0.2133
+Brooklyn,Bronx,8847,Faridabad Sector 15,Rohini West,6,0.2133
+Brooklyn,Bronx,8847,Faridabad Sector 15,Rohini East,6,0.2133
+Brooklyn,Bronx,8847,Faridabad Sector 15,Rohini,6,0.2133
+Brooklyn,Bronx,8847,Noida Sector 18,Pitampura,5,0.2133
+Brooklyn,Bronx,8847,Noida Sector 18,Model Town,5,0.2133
+Brooklyn,Bronx,8847,Noida Sector 62,Model Town,5,0.2133
+Brooklyn,Bronx,8847,Noida Sector 62,Rohini East,5,0.2133
+Brooklyn,Bronx,8847,Noida Sector 62,Rohini,5,0.2133
+Brooklyn,Bronx,8847,Faridabad Sector 15,Ashok Vihar,5,0.2133
+Brooklyn,Bronx,8847,Faridabad Sector 15,Ashok Park Main,5,0.2133
+Brooklyn,Bronx,8847,Faridabad Sector 15,Pitampura,5,0.2133
+Brooklyn,Bronx,8847,Noida Sector 62,Ashok Vihar,4,0.2133
+Brooklyn,Bronx,8847,Noida Sector 62,Rohini West,4,0.2133
+Brooklyn,Bronx,8847,Noida Sector 18,Ashok Vihar,4,0.2133
+Brooklyn,Bronx,8847,Noida Sector 18,Rohini West,4,0.2133
+Brooklyn,Bronx,8847,Faridabad Sector 15,Jahangirpuri,3,0.2133
+Brooklyn,Bronx,8847,Noida Sector 62,Jahangirpuri,3,0.2133
+Brooklyn,Bronx,8847,Noida Sector 18,Jahangirpuri,3,0.2133
+Brooklyn,Bronx,8847,Noida Sector 18,Ashok Park Main,2,0.2133
+Brooklyn,Bronx,8847,Noida Sector 18,Rohini,2,0.2133

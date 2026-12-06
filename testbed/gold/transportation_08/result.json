@@ -16,14 +16,6 @@
     "mobility_metric":-46262.93
   },
   {
-    "borough":"EWR",
-    "taxi_revenue":400617.03,
-    "tract_count":0,
-    "ncr_booking_value":51846183.0,
-    "ncr_cancellation_rate":7.0,
-    "mobility_metric":null
-  },
-  {
     "borough":"Manhattan",
     "taxi_revenue":615726816.8500000238,
     "tract_count":314,
