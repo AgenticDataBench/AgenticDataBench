@@ -1,0 +1,87 @@
+cff-version: 1.2.0
+message: "If you use AgenticDataBench in your research, please cite the following paper."
+type: software
+title: "AgenticDataBench: A Comprehensive Benchmark for Data Agents"
+authors:
+  - family-names: Sun
+    given-names: Zhaoyan
+    affiliation: "Tsinghua University; Ant Digital Technologies, Ant Group"
+  - family-names: Zhong
+    given-names: Shan
+    affiliation: "Tsinghua University"
+  - family-names: Wen
+    given-names: Daizhou
+    affiliation: "Ant Digital Technologies, Ant Group"
+  - family-names: Han
+    given-names: Jiaxing
+    affiliation: "Ant Digital Technologies, Ant Group"
+  - family-names: Li
+    given-names: Guoliang
+    affiliation: "Tsinghua University"
+  - family-names: Yan
+    given-names: Ying
+    affiliation: "Ant Digital Technologies, Ant Group"
+  - family-names: Zhang
+    given-names: Peng
+    affiliation: "Ant Digital Technologies, Ant Group"
+  - family-names: Su
+    given-names: Yu
+    affiliation: "Ant Digital Technologies, Ant Group"
+  - family-names: Qi
+    given-names: Xiang
+    affiliation: "Ant Digital Technologies, Ant Group"
+  - family-names: Sun
+    given-names: Baolin
+    affiliation: "Ant Digital Technologies, Ant Group"
+  - family-names: Yang
+    given-names: Chengyuan
+    affiliation: "Ant Digital Technologies, Ant Group"
+  - family-names: Fang
+    given-names: Tao
+    affiliation: "Ant Digital Technologies, Ant Group"
+  - family-names: Ruan
+    given-names: Huaiyu
+    affiliation: "Ant Digital Technologies, Ant Group"
+repository-code: "https://github.com/AgenticDataBench/AgenticDataBench"
+url: "https://agenticdatabench.github.io"
+license: Apache-2.0
+preferred-citation:
+  type: article
+  title: "AgenticDataBench: A Comprehensive Benchmark for Data Agents"
+  authors:
+    - family-names: Sun
+      given-names: Zhaoyan
+    - family-names: Zhong
+      given-names: Shan
+    - family-names: Wen
+      given-names: Daizhou
+    - family-names: Han
+      given-names: Jiaxing
+    - family-names: Li
+      given-names: Guoliang
+    - family-names: Yan
+      given-names: Ying
+    - family-names: Zhang
+      given-names: Peng
+    - family-names: Su
+      given-names: Yu
+    - family-names: Qi
+      given-names: Xiang
+    - family-names: Sun
+      given-names: Baolin
+    - family-names: Yang
+      given-names: Chengyuan
+    - family-names: Fang
+      given-names: Tao
+    - family-names: Ruan
+      given-names: Huaiyu
+  journal: "Proceedings of the VLDB Endowment"
+  volume: 20
+  issue: 2
+  start: 452
+  end: 465
+  year: 2026
+  month: 10
+  issn: "2150-8097"
+  doi: "10.14778/3849423.3849452"
+  url: "https://www.vldb.org/pvldb/vol20/p452-li.pdf"

@@ -5,6 +5,7 @@
 
 <p align="center">
   <a href="#-leaderboard">Leaderboard</a> •
+  <a href="#-submit-your-results">Submit Your Results</a> •
   <a href="#-data">Benchmark Data</a> •
   <a href="#-quickstart">QuickStart</a> •
   <a href="#-contact">Contact</a>
@@ -41,7 +42,23 @@ Benchmark results are stored in [`testbed/results`](./testbed/results). Initial 
 <img src="docs/img/cost_score_scatter.png" width="400px">
 </div>
 
-> **Submit your results.** To contribute to the leaderboard, kindly follow our [submission guidelines](https://agenticdatabench.github.io) and email your results to agenticdatabench@163.com. We appreciate your contribution!
+<span id="-submit-your-results"></span>
+
+## 📮 Submit Your Results
+
+We welcome community submissions to the [AgenticDataBench Leaderboard](https://agenticdatabench.github.io) across two tracks:
+
+- **DevSet Evaluation (246 public tasks)**: Run your agent locally with the official evaluator (`v1.2`) and submit your results (`.json` / `.jsonl`) for verification and DevSet ranking.
+- **TestSet Evaluation (98 private tasks)**: Submit your runnable agent code archive (`.tar.gz` or `.zip`) for sandboxed execution on the withheld private test set.
+
+**How to submit:**
+
+1. **Recommended (GitHub Issue Form)**: Open a [Leaderboard Submission Issue](https://github.com/AgenticDataBench/AgenticDataBench/issues/new?template=leaderboard_submission.yml) with your agent metadata, benchmark version, reported scores, and results/archive link.
+2. **Email (alternative, or for private code archives)**: Send your submission to `agenticdatabench@163.com` using the subject format:
+   - DevSet: `[AgenticDataBench-DevSet][Team][Method][Model]`
+   - TestSet: `[AgenticDataBench-TestSet][Team][Method][Model]`
+
+Please refer to the [submission guidelines](https://agenticdatabench.github.io) before submitting. Submissions are typically reviewed within 3–5 business days.
 
 <span id="-data"></span>
 
@@ -107,10 +124,15 @@ Feel free to cite us ([paper link](https://arxiv.org/abs/2607.01647)) if you lik
 
 ```bibtex
 @article{sun2026agenticdatabench,
-      title={AgenticDataBench: A Comprehensive Benchmark for Data Agents}, 
-      author={Zhaoyan Sun and Shan Zhong and Daizhou Wen and Jiaxing Han and Guoliang Li and Ying Yan and Peng Zhang and Yu Su and Xiang Qi and Baolin Sun and Chengyuan Yang and Tao Fang and Huaiyu Ruan},
-      year={2026},
-      journal={VLDB}
+  title   = {AgenticDataBench: A Comprehensive Benchmark for Data Agents},
+  author  = {Zhaoyan Sun and Shan Zhong and Daizhou Wen and Jiaxing Han and Guoliang Li and Ying Yan and Peng Zhang and Yu Su and Xiang Qi and Baolin Sun and Chengyuan Yang and Tao Fang and Huaiyu Ruan},
+  journal = {Proceedings of the VLDB Endowment},
+  volume  = {20},
+  number  = {2},
+  pages   = {452--465},
+  year    = {2026},
+  doi     = {10.14778/3849423.3849452},
+  url     = {https://www.vldb.org/pvldb/vol20/p452-li.pdf}
 }
 ```
 

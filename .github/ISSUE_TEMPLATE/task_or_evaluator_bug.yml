@@ -1,0 +1,84 @@
+name: Task or Evaluator Issue
+description: Report a bug or quality issue in a benchmark task, dataset, ground-truth reference, or evaluator metric.
+title: "[Benchmark Issue] "
+labels: ["bug", "benchmark-quality"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve the rigor and reliability of **AgenticDataBench**!
+        Please include the affected task ID(s), benchmark version, and minimal reproduction details so we can investigate and address the issue quickly.
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Issue Category
+      options:
+        - Evaluator / Metric bug
+        - Task prompt / Specification ambiguity
+        - Ground-truth reference issue
+        - Dataset / Runtime environment issue
+        - Documentation / Reproducibility
+    validations:
+      required: true
+
+  - type: dropdown
+    id: benchmark_version
+    attributes:
+      label: Benchmark & Evaluator Version
+      options:
+        - v1.2 (Latest - Dec 2026)
+        - v1.1 (Oct 2026)
+        - v1.0 (Jul 2026)
+    validations:
+      required: true
+
+  - type: input
+    id: task_ids
+    attributes:
+      label: Affected Task ID(s) / Domain(s)
+      placeholder: e.g., transportation_19, real_estate_01 (or N/A if global evaluator bug)
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem Description
+      description: Clearly explain what is wrong or ambiguous, and why it affects evaluation fairness or correctness.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction Steps / Expected vs. Actual Behavior
+      description: Include the command, prediction snippet, evaluator output, or gold comparison that demonstrates the issue.
+      placeholder: |
+        **Steps / Command:**
+        ...
+        **Expected:**
+        ...
+        **Actual:**
+        ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment Details (Optional)
+      placeholder: |
+        - Repo commit SHA:
+        - OS / Docker version:
+        - Python version:
+    validations:
+      required: false
+
+  - type: textarea
+    id: suggested_fix
+    attributes:
+      label: Suggested Fix (Optional)
+      description: If you have a proposed patch or rule clarification, please share it here.
+    validations:
+      required: false

@@ -1,0 +1,114 @@
+name: Leaderboard Submission
+description: Submit your data agent results (DevSet) or request private TestSet evaluation on AgenticDataBench.
+title: "[Leaderboard] <Agent> (<Model>)"
+labels: ["leaderboard-submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for submitting to the **AgenticDataBench Leaderboard**!
+        - For **DevSet (246 public tasks)**, please provide a download link to your evaluation results (`.json` / `.jsonl`) and per-task outputs/trajectories if available.
+        - For **TestSet (98 private tasks)**, you may either provide a link to your runnable code archive (`.tar.gz` / `.zip`) below or email it directly to `agenticdatabench@163.com` and reference your email subject here.
+        - Please review the [submission guidelines](https://agenticdatabench.github.io) before submitting.
+
+  - type: dropdown
+    id: track
+    attributes:
+      label: Evaluation Track
+      description: Which benchmark split(s) are you submitting for?
+      options:
+        - DevSet (246 public tasks)
+        - TestSet (98 private tasks)
+        - Both DevSet and TestSet
+    validations:
+      required: true
+
+  - type: dropdown
+    id: benchmark_version
+    attributes:
+      label: Benchmark & Evaluator Version
+      description: Only results evaluated under the latest benchmark and evaluator version are ranked on the default leaderboard.
+      options:
+        - v1.2 (Latest - Dec 2026)
+        - v1.1 (Oct 2026)
+        - v1.0 (Jul 2026)
+    validations:
+      required: true
+
+  - type: input
+    id: agent_name
+    attributes:
+      label: Agent / Harness Name
+      placeholder: e.g., DA-Agent, Smolagents, MyDataAgent
+    validations:
+      required: true
+
+  - type: input
+    id: organization
+    attributes:
+      label: Organization / Affiliation
+      placeholder: e.g., University / Company / Independent
+    validations:
+      required: true
+
+  - type: input
+    id: model_name
+    attributes:
+      label: Backbone Model(s) & Parameter Size
+      description: Include exact model identifier(s), provider, and parameter size (if public).
+      placeholder: e.g., Qwen3.5-397B-A17B (Tongyi Lab, 397B)
+    validations:
+      required: true
+
+  - type: input
+    id: code_url
+    attributes:
+      label: Code / Project URL (Optional)
+      placeholder: https://github.com/org/repo
+    validations:
+      required: false
+
+  - type: textarea
+    id: reported_scores
+    attributes:
+      label: Reported Results Summary
+      description: Report your DevSet average score, finish rate, and optional token/cost statistics.
+      placeholder: |
+        - DevSet (246 tasks) average_score: XX.XX%
+        - Finish rate: XX.XX%
+        - Repo commit SHA used: ...
+        - Avg cost / tokens per task (optional): ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: artifacts
+    attributes:
+      label: Results / Code Archive Link (or Email Reference)
+      description: Provide a public/accessible link to your DevSet result JSON/outputs or TestSet code archive. If emailed to agenticdatabench@163.com, include the exact email subject and timestamp.
+      placeholder: |
+        - Result file URL or email subject: [AgenticDataBench-DevSet][Team][Method][Model]
+        - Model base URL(s) (required for private TestSet execution): ...
+    validations:
+      required: true
+
+  - type: input
+    id: contact_email
+    attributes:
+      label: Contact Email (Optional)
+      description: Required if you want private TestSet trimmed JSON results sent back by email.
+      placeholder: name@example.com
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: compliance
+    attributes:
+      label: Verification & Compliance Checklist
+      options:
+        - label: Results were scored with the unmodified official AgenticDataBench evaluator for the selected version.
+          required: true
+        - label: Submitted code/agent contains no data exfiltration, benchmark leakage, or ground-truth tampering mechanisms.
+          required: true
+        - label: I understand the maintainers may re-run a sampled subset of tasks to verify DevSet submissions.
+          required: true
