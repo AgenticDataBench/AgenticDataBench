@@ -661,6 +661,9 @@ class CalculateML:
         result_np = result_np.reshape(-1, 1) if result_np.ndim == 1 else result_np
         gold_np = gold_np.reshape(-1,1) if gold_np.ndim == 1 else gold_np
         try:
+            if not (np.isfinite(result_np).all() and np.isfinite(gold_np).all()):
+                output['errors'].append("fail to calculate SMAPE: input contains non-finite values")
+                return (0.0, output)
             # Calculate the numerator and denominator
             numerator = np.abs(result_np - gold_np)
             denominator = (np.abs(result_np) + np.abs(gold_np)) / 2.0

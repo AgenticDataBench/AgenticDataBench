@@ -11,6 +11,7 @@ Reference: https://github.com/yiyihum/da-code/tree/main/da_agent/evaluators/metr
 
 from typing import Optional, Union, Callable, Dict, Any
 import logging
+import math
 import numpy as np
 import pandas as pd
 from .script.ml_script import CalculateML
@@ -469,6 +470,18 @@ def compare_model(
             'output_data': None,
             'gold_data': None
         }
+
+    if not isinstance(score, (int, float, np.number)) or isinstance(score, bool) or not math.isfinite(float(score)):
+        logging.warning(f"Metric '{metric}' produced a non-finite score: {score}")
+        errors.append(f"Metric '{metric}' produced a non-finite score ({score}).")
+        return {
+            'score': 0.0,
+            'errors': errors,
+            'meaning': meaning,
+            'output_data': None,
+            'gold_data': None
+        }
+    score = float(score)
 
     if metric in LOWER_METRICS and lower_bound < upper_bound:
         lower_bound, upper_bound = upper_bound, lower_bound

@@ -11,6 +11,7 @@ Reference: https://github.com/yiyihum/da-code/tree/main/da_agent/evaluators/eval
 """
 
 import logging
+import math
 import os, json
 from typing import Callable, Any
 from typing import List, Dict
@@ -369,11 +370,10 @@ class Evaluator:
             (config, eval_func) = eval_info
             domain = config['domain']
 
+            scores = []
+            info = []
             try:
                 with timeout(self.timeout_second,"Action execution time exceeded!"):
-                    scores = []
-                    info = []
-
                     for func in eval_func:
                         # Capture logging.warning
                         class WarningCaptureHandler(logging.Handler):
@@ -398,9 +398,18 @@ class Evaluator:
 
                         try:
                             result = eval(func)
+                        except TimeoutError:
+                            raise
                         except FileNotFoundError as e:
                             logging.error(f"File not found! Error: {e}")
                             scores.append(0.0)
+                            info.append({"score": 0.0, "errors": [str(e)]})
+                            continue
+                        except Exception as e:
+                            logging.error(f"Error in task {id} check {func}: {e}")
+                            traceback.print_exc()
+                            scores.append(0.0)
+                            info.append({"score": 0.0, "errors": [str(e)]})
                             continue
                         finally:
                             # Remove handler and restore
@@ -422,14 +431,24 @@ class Evaluator:
                                     # 'warnings': warning_handler.warnings
                                 }
                                 info.append(result_dict)
+            except TimeoutError as e:
+                logging.error(f"Timeout in task {id}: {e}")
+                traceback.print_exc()
+                remaining = max(1, len(eval_func) - len(scores))
+                scores.extend([0.0] * remaining)
+                info.append({"score": 0.0, "errors": [str(e)]})
             except Exception as e:
                 logging.error(f"Error in task {id}: {e}")
                 traceback.print_exc()
-                scores.append(0.0)
+                remaining = max(1, len(eval_func) - len(scores))
+                scores.extend([0.0] * remaining)
                 info.append({"score": 0.0, "errors": [str(e)]})
             
-            scores = [score if isinstance(score, float) or isinstance(score, int) else 0.0 for score in scores]
-            total_score = sum(scores) / len(scores)
+            scores = [
+                float(score) if isinstance(score, (int, float)) and not isinstance(score, bool) and math.isfinite(score) else 0.0
+                for score in scores
+            ]
+            total_score = sum(scores) / len(scores) if scores else 0.0
             eval_results.append({"id": id, "total_score": total_score, **trajectory_info,
                                   'info': info, 'domain': domain})
         return eval_results

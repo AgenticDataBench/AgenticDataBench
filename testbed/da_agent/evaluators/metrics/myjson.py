@@ -9,6 +9,7 @@ This module compares JSON outputs:
 
 import difflib
 import json
+import math
 from typing import Any, Dict
 import logging
 import re
@@ -1096,6 +1097,11 @@ def compare_json_normalized(
             if not isinstance(output_val, (int, float)):
                 logging.warning(f"{field_path}: type mismatch - expected number in range {threshold}, got {type(output_val).__name__} '{output_val}'")
                 return 0.0, (1.0, f"{field_path}: type mismatch - expected number in range {threshold}, got {type(output_val).__name__} '{output_val}'")
+            if isinstance(output_val, float) and not math.isfinite(output_val):
+                # json.load accepts NaN and Infinity. Clipping would turn NaN into a full
+                # score, and an infinity lies beyond the better bound of any range.
+                logging.warning(f"{field_path}: expected a finite number, got {output_val}")
+                return 0.0, (1.0, f"{field_path}: FAIL - value {output_val} is not a finite number")
             bound1, bound2 = threshold
             if bound1 == bound2:
                 # Edge case: if bounds are equal, check if value matches exactly
