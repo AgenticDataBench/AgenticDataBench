@@ -48,7 +48,7 @@ Benchmark results are stored in [`testbed/results`](./testbed/results). Initial 
 
 We welcome community submissions to the [AgenticDataBench Leaderboard](https://agenticdatabench.github.io) across two tracks:
 
-- **DevSet Evaluation (246 public tasks)**: Run your agent locally with the official evaluator (`v1.2.1`) and submit your results (`.json` / `.jsonl`) for verification and DevSet ranking.
+- **DevSet Evaluation (246 public tasks)**: Run your agent locally with the official evaluator (`v1.2.2`) and submit your results (`.json` / `.jsonl`) for verification and DevSet ranking.
 - **TestSet Evaluation (98 private tasks)**: Submit your runnable agent code archive (`.tar.gz` or `.zip`) for sandboxed execution on the withheld private test set.
 
 **How to submit:**
