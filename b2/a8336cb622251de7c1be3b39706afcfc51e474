@@ -1,0 +1,18 @@
+.github/ISSUE_TEMPLATE/leaderboard_submission.yml
+  h_90fd55551cd52a 32-33
+.github/ISSUE_TEMPLATE/task_or_evaluator_bug.yml
+  h_90fd55551cd52a 30-31
+README.md
+  h_90fd55551cd52a 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "b2a8336cb622251de7c1be3b39706afcfc51e474",
+  "prompts": {},
+  "humans": {
+    "h_90fd55551cd52a": {
+      "author": "wendaizhou <wendaizhou.wdz@antgroup.com>"
+    }
+  }
+}

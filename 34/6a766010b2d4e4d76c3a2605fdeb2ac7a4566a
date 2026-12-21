@@ -1,0 +1,14 @@
+testbed/tasks/dev.jsonl
+  h_90fd55551cd52a 103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "346a766010b2d4e4d76c3a2605fdeb2ac7a4566a",
+  "prompts": {},
+  "humans": {
+    "h_90fd55551cd52a": {
+      "author": "wendaizhou <wendaizhou.wdz@antgroup.com>"
+    }
+  }
+}
