@@ -8,11 +8,15 @@ import csv
 import json
 import ntpath
 from pathlib import Path, PureWindowsPath
+import pickle
 import sys
 import tempfile
 import types
 import unittest
 from unittest import mock
+
+import numpy as np
+from PIL import Image, ImageDraw
 
 
 TESTBED_ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +24,7 @@ sys.path.insert(0, str(TESTBED_ROOT.parent))
 sys.path.insert(0, str(TESTBED_ROOT))
 
 from da_agent.evaluators import evaluation  # noqa: E402
+from da_agent.evaluators.metrics.image import compare_image  # noqa: E402
 from da_agent.evaluators.metrics.table import compare_csv  # noqa: E402
 
 
@@ -115,6 +120,247 @@ class EvaluatorPathTests(unittest.TestCase):
             config.write_text(json.dumps([task]), encoding="utf-8")
             evaluator = evaluation.Evaluator(str(output.parent), str(gold.parent))
             self.assertEqual(evaluator.evaluate(str(config))[0]["total_score"], 1)
+
+
+class CsvHardeningTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def write_csv(self, name, content):
+        path = self.root / name
+        path.write_text(content, encoding="utf-8")
+        return str(path)
+
+    def grid_csv(self, col_name="value"):
+        rows = "".join(f"{i / 100:.2f}\n" for i in range(-100, 101))
+        return f"{col_name}\n" + rows
+
+    def test_legacy_grid_padding_scores_zero(self):
+        gold = self.write_csv("gold.csv", "metric,value\ntest_accuracy,0.6989\n")
+        pred = self.write_csv("pred.csv", self.grid_csv("value"))
+        res = compare_csv(pred, gold, ignore_order=True, specified_columns=["value"], thresholds={1: 0.02})
+        self.assertEqual(res["score"], 0.0)
+
+    def test_legacy_multiset_multiplicity_enforced(self):
+        gold = self.write_csv("gold.csv", "value\n1\n1\n2\n")
+        pred = self.write_csv("pred.csv", "value\n1\n2\n2\n")
+        self.assertEqual(compare_csv(pred, gold, ignore_order=True)["score"], 0.0)
+
+    def test_legacy_single_pred_column_cannot_match_multiple_gold_columns(self):
+        gold = self.write_csv("gold.csv", "a,b\n0.5,0.5\n")
+        pred = self.write_csv("pred.csv", "x\n0.5\n")
+        self.assertEqual(compare_csv(pred, gold, ignore_order=True)["score"], 0.5)
+
+    def test_unkeyed_record_aligned_defaults_to_exact_row_count(self):
+        gold = self.write_csv("gold.csv", "a,b\n1,0.25\n2,0.75\n")
+        padded = self.write_csv("padded.csv", "a,b\n1,0.25\n2,0.75\n3,0.99\n")
+        reordered = self.write_csv("reordered.csv", "a,b\n2,0.75\n1,0.25\n")
+        self.assertEqual(compare_csv(padded, gold, ignore_order=True, key_columns=[])["score"], 0.0)
+        self.assertEqual(compare_csv(reordered, gold, ignore_order=True, key_columns=[])["score"], 1.0)
+
+    def test_keyed_missing_key_column_blocks_value_fallback(self):
+        gold = self.write_csv(
+            "gold.csv",
+            "platform,correlation_pair,coefficient\namazon,price_review,-0.0047\nebay,price_ram,0.1178\n",
+        )
+        pred = self.write_csv("pred.csv", self.grid_csv("value"))
+        res = compare_csv(
+            pred,
+            gold,
+            ignore_order=True,
+            specified_columns=["coefficient"],
+            key_columns=["platform", "correlation_pair"],
+        )
+        self.assertEqual(res["score"], 0.0)
+
+    def test_keyed_fake_distinct_keys_blocked(self):
+        gold = self.write_csv(
+            "gold.csv",
+            "platform,correlation_pair,coefficient\namazon,price_review,-0.0047\nebay,price_ram,0.1178\n",
+        )
+        rows = "".join(f"fake_p_{i},fake_c_{i},{i / 100:.2f}\n" for i in range(-100, 101))
+        pred = self.write_csv("pred.csv", "platform,correlation_pair,coefficient\n" + rows)
+        # Keys omitted from specified_columns
+        res_ungraded_keys = compare_csv(
+            pred,
+            gold,
+            ignore_order=True,
+            specified_columns=["coefficient"],
+            key_columns=["platform", "correlation_pair"],
+        )
+        self.assertEqual(res_ungraded_keys["score"], 0.0)
+        # Keys included in specified_columns
+        res_graded_keys = compare_csv(
+            pred,
+            gold,
+            ignore_order=True,
+            specified_columns=["platform", "correlation_pair", "coefficient"],
+            key_columns=["platform", "correlation_pair"],
+        )
+        self.assertEqual(res_graded_keys["score"], 0.0)
+
+    def test_keyed_partial_key_grid_blocked(self):
+        gold = self.write_csv(
+            "gold.csv",
+            "platform,correlation_pair,coefficient\namazon,price_review,-0.0047\n",
+        )
+        rows = "".join(f"amazon,fake_c_{i},{i / 100:.2f}\n" for i in range(-100, 101))
+        pred = self.write_csv("pred.csv", "platform,correlation_pair,coefficient\n" + rows)
+        res = compare_csv(
+            pred,
+            gold,
+            ignore_order=True,
+            specified_columns=["coefficient"],
+            key_columns=["platform", "correlation_pair"],
+        )
+        self.assertEqual(res["score"], 0.0)
+
+    def test_keyed_duplicate_key_guessing_blocked(self):
+        gold = self.write_csv("gold.csv", "group,rate\nA,0.15\nB,0.42\n")
+        pred = self.write_csv(
+            "pred.csv",
+            "group,rate\nA,0.01\nA,0.15\nA,0.99\nB,0.42\n",
+        )
+        res = compare_csv(pred, gold, ignore_order=True, key_columns=["group"])
+        self.assertEqual(res["score"], 0.0)
+
+    def test_keyed_legitimate_gold_duplicate_keys_preserved(self):
+        gold = self.write_csv("gold.csv", "group,item\nA,x\nA,y\nB,z\n")
+        good = self.write_csv("good.csv", "group,item\nB,z\nA,y\nA,x\n")
+        padded = self.write_csv("padded.csv", "group,item\nB,z\nA,y\nA,x\nA,extra\n")
+        self.assertEqual(compare_csv(good, gold, ignore_order=True, key_columns=["group"])["score"], 1.0)
+        self.assertEqual(compare_csv(padded, gold, ignore_order=True, key_columns=["group"])["score"], 0.0)
+
+    def test_keyed_renamed_key_column_and_distinct_extra_rows_preserved(self):
+        gold = self.write_csv("gold.csv", "RegionName,val\nNY,1.5\nCA,2.5\n")
+        pred = self.write_csv("pred.csv", "region name,val\nCA,2.5\nNY,1.5\nTX,9.9\n")
+        res = compare_csv(pred, gold, ignore_order=True, key_columns=["RegionName"])
+        self.assertEqual(res["score"], 1.0)
+
+    def test_keyed_synonym_key_labels_preserved_when_exact_row_count(self):
+        gold = self.write_csv("gold.csv", "metric_name,metric_value\nr2_score,0.825\nmae,3.91\n")
+        pred = self.write_csv("pred.csv", "metric_name,metric_value\nMAE,3.91\nR2,0.825\n")
+        res = compare_csv(
+            pred,
+            gold,
+            ignore_order=True,
+            specified_columns=["metric_value"],
+            key_columns=["metric_name"],
+        )
+        self.assertEqual(res["score"], 1.0)
+
+    def test_csv_without_trailing_newline_not_dropped(self):
+        gold = self.write_csv("gold.csv", "value\n1.004\n")
+        pred = self.write_csv("pred.csv", "value\n1.006")
+        self.assertEqual(compare_csv(pred, gold, ignore_order=True)["score"], 1.0)
+
+
+class ImageHardeningTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.gold_png = self.root / "result.png"
+        self.gold_json = self.root / "result.json"
+        self.gold_npy = self.root / "result.npy"
+        self._make_chart_png(self.gold_png, bar_color=(31, 119, 180))
+        self.gold_json.write_text(
+            json.dumps({"total_subplots": 1, "subplot_0": {"type": "bar", "graph_title": "Demo"}}),
+            encoding="utf-8",
+        )
+        np.save(self.gold_npy, np.array({"subplot_0": np.array([1.0, 2.0, 3.0])}, dtype=object), allow_pickle=True)
+
+    @staticmethod
+    def _make_chart_png(path: Path, size=(400, 300), bar_color=(31, 119, 180)):
+        img = Image.new("RGB", size, (255, 255, 255))
+        draw = ImageDraw.Draw(img)
+        draw.rectangle([40, 180, 100, 260], fill=bar_color)
+        draw.rectangle([140, 120, 200, 260], fill=bar_color)
+        draw.rectangle([240, 60, 300, 260], fill=bar_color)
+        img.save(path)
+
+    def _write_matching_plot_data(self, stem: str):
+        (self.root / f"{stem}.json").write_text(self.gold_json.read_text(encoding="utf-8"), encoding="utf-8")
+        (self.root / f"{stem}.npy").write_bytes(self.gold_npy.read_bytes())
+
+    def test_exact_copy_with_different_filename_passes_without_plot_data(self):
+        out_png = self.root / "output.png"
+        out_png.write_bytes(self.gold_png.read_bytes())
+        res = compare_image(str(out_png), str(self.gold_png), calculate_columns=["type"])
+        self.assertEqual(res["score"], 1.0)
+
+    def test_missing_png_scores_zero_even_with_valid_plot_data(self):
+        self._write_matching_plot_data("missing_out")
+        res = compare_image(str(self.root / "missing_out.png"), str(self.gold_png), calculate_columns=["type"])
+        self.assertEqual(res["score"], 0.0)
+
+    def test_corrupt_png_scores_zero_even_with_valid_plot_data(self):
+        out_png = self.root / "corrupt.png"
+        out_png.write_bytes(b"not a valid png")
+        self._write_matching_plot_data("corrupt")
+        res = compare_image(str(out_png), str(self.gold_png), calculate_columns=["type"])
+        self.assertEqual(res["score"], 0.0)
+
+    def test_1x1_white_png_scores_zero_even_with_valid_plot_data(self):
+        out_png = self.root / "tiny.png"
+        Image.new("RGB", (1, 1), (255, 255, 255)).save(out_png)
+        self._write_matching_plot_data("tiny")
+        res = compare_image(str(out_png), str(self.gold_png), calculate_columns=["type"])
+        self.assertEqual(res["score"], 0.0)
+
+    def test_large_solid_white_png_scores_zero_even_with_valid_plot_data(self):
+        out_png = self.root / "blank_large.png"
+        Image.new("RGB", (800, 600), (255, 255, 255)).save(out_png)
+        self._write_matching_plot_data("blank_large")
+        res = compare_image(str(out_png), str(self.gold_png), calculate_columns=["type"])
+        self.assertEqual(res["score"], 0.0)
+
+    def test_transparent_png_with_hidden_rgb_noise_scores_zero(self):
+        out_png = self.root / "transparent.png"
+        rng = np.random.default_rng(0)
+        arr = rng.integers(0, 256, size=(300, 400, 4), dtype=np.uint8)
+        arr[:, :, 3] = 0  # completely transparent
+        Image.fromarray(arr, mode="RGBA").save(out_png)
+        self._write_matching_plot_data("transparent")
+        res = compare_image(str(out_png), str(self.gold_png), calculate_columns=["type"])
+        self.assertEqual(res["score"], 0.0)
+
+    def test_nearly_blank_png_with_single_dot_scores_zero(self):
+        out_png = self.root / "single_dot.png"
+        img = Image.new("RGB", (400, 300), (255, 255, 255))
+        img.putpixel((200, 150), (0, 0, 0))
+        img.save(out_png)
+        self._write_matching_plot_data("single_dot")
+        res = compare_image(str(out_png), str(self.gold_png), calculate_columns=["type"])
+        self.assertEqual(res["score"], 0.0)
+
+    def test_valid_redrawn_non_blank_png_falls_back_to_plot_data(self):
+        out_png = self.root / "redrawn.png"
+        self._make_chart_png(out_png, size=(420, 320), bar_color=(214, 39, 40))
+        self._write_matching_plot_data("redrawn")
+        res = compare_image(str(out_png), str(self.gold_png), calculate_columns=["type"])
+        self.assertEqual(res["score"], 1.0)
+
+    def test_malicious_pickle_npy_rejected_safely(self):
+        sentinel = self.root / "pwned.txt"
+
+        class Exploit:
+            def __reduce__(self):
+                return (Path.write_text, (sentinel, "executed"))
+
+        out_png = self.root / "malicious.png"
+        self._make_chart_png(out_png, size=(420, 320), bar_color=(214, 39, 40))
+        (self.root / "malicious.json").write_text(self.gold_json.read_text(encoding="utf-8"), encoding="utf-8")
+        # Write a crafted .npy object array containing the Exploit payload
+        with open(self.root / "malicious.npy", "wb") as f:
+            np.lib.format.write_array_header_1_0(f, {"descr": "|O", "fortran_order": False, "shape": ()})
+            pickle.dump(Exploit(), f, protocol=4)
+
+        res = compare_image(str(out_png), str(self.gold_png), calculate_columns=["type"])
+        self.assertEqual(res["score"], 0.0)
+        self.assertFalse(sentinel.exists())
 
 
 if __name__ == "__main__":

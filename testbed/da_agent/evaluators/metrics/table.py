@@ -11,6 +11,7 @@ Reference: https://github.com/yiyihum/da-code/tree/main/da_agent/evaluators/metr
 """
 
 import bisect
+from collections import Counter
 import itertools
 import logging
 import os.path
@@ -151,12 +152,12 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
                                  whose name is absent from the output may be paired by content, so
                                  values written under the wrong header are not accepted;
                                * rows are paired by key when ignore_order is True, or by position when
-                                 it is False. Rows sharing a key, and gold rows whose key is absent
-                                 from the output, are paired as whole rows by best agreement;
+                                 it is False. When key_columns is non-empty, all key columns must be
+                                 present in the output (by name or content) and no key may appear more
+                                 times in the output than in the gold file;
                                * a column scores only if every gold record agrees with the prediction
                                  row it was paired with;
-                               * every gold row is compared (the default mode only reads the first
-                                 10000 rows of the gold file).
+                               * every gold row is compared.
                                Without this option each column is compared on its own, which cannot
                                detect values attached to the wrong record.
             - abs_thresholds(dict): column name or index to absolute tolerance, for columns whose
@@ -168,12 +169,12 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
                                e.g. {'rate': 0} when a rate with a zero denominator can be reported
                                either as empty or as 0. Only cells that are empty in the gold file
                                are affected. Requires key_columns.
-            - exact_row_count(bool|List[bool]): the output must have exactly as many rows as the gold
-                               file, otherwise every compared column fails. By default rows of the
-                               output that pair with no gold record are ignored, so an answer padded
-                               with records outside the requested scope (a region that does not
-                               belong, more than the requested top N) still passes. Requires
-                               key_columns.
+            - exact_row_count(bool|None|List[bool|None]): whether the output must have exactly as many
+                               rows as the gold file, otherwise every compared column fails. Defaults
+                               to None (automatic): True when no key columns are specified
+                               (key_columns is None or []), and False when non-empty key_columns are
+                               given (where duplicate keys exceeding gold multiplicity are still
+                               rejected). Pass True or False explicitly to override.
             - alternatives(dict|List[dict]): for tasks in which several records are equally correct
                                (ties at the cut of a top-N list, several entities sharing the best
                                value) and the task does not say which of them to report.
@@ -201,7 +202,7 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
         ignore_order = options.get('ignore_order', [True]*len(gold_file_name))
         # total_scores = options.get('total_scores', [1]*len(gold_file_name))
         key_columns = options.get('key_columns', [None]*len(gold_file_name))
-        exact_row_count = options.get('exact_row_count', False)
+        exact_row_count = options.get('exact_row_count', None)
         if not isinstance(exact_row_count, List):
             exact_row_count = [exact_row_count]*len(gold_file_name)
         alternatives = options.get('alternatives', None)
@@ -213,16 +214,21 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
         ignore_order = [options.get('ignore_order', True)]
         # total_scores = [options.get('total_scores', 1)]
         key_columns = [options.get('key_columns', None)]
-        exact_row_count = [options.get('exact_row_count', False)]
+        exact_row_count = [options.get('exact_row_count', None)]
         alternatives = [options.get('alternatives', None)]
         gold_file_name = [gold_file_name]
+    # Resolve exact_row_count=None automatically: unkeyed comparisons (key_columns is None or [])
+    # require an exact row count by default to prevent grid/superset padding, while keyed
+    # comparisons default to False (still forbidding duplicate keys beyond gold multiplicity).
+    exact_row_count = [
+        (key is None or len(key) == 0) if exact is None else bool(exact)
+        for exact, key in zip(exact_row_count, key_columns)
+    ]
     thresholds = options.get('thresholds', {})
     abs_thresholds = options.get('abs_thresholds', {}) or {}
     na_equivalent = options.get('na_equivalent', {}) or {}
     if na_equivalent and all(key is None for key in key_columns):
         raise ValueError("na_equivalent needs key_columns: cells can only be matched to their gold counterparts once records are aligned")
-    if any(exact and key is None for exact, key in zip(exact_row_count, key_columns)):
-        raise ValueError("exact_row_count needs key_columns: only the record-aligned comparison reads and counts every row")
     for alternative, key, unordered in zip(alternatives, key_columns, ignore_order):
         if alternative is None:
             continue
@@ -330,13 +336,28 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
             normalized = sorted(normalized, key=lambda x: (x == "__NA__", str(x)))
         return tuple(normalized)
 
-    def vectors_match(v1, v2, col_idx, ignore_order_=False, thresholds_dict={}):
+    def vectors_match(v1, v2, col_idx, ignore_order_=False, thresholds_dict={}, exact_len=True):
         tol, is_relative = get_tolerance_info(col_idx, thresholds_dict)
         if ignore_order_:
-            # For ignore_order mode, check if all values in v1 exist in v2.
-            # Numbers: bisect sorted pred values and tolerance-check the two
-            # nearest neighbors of each gold value. Others: normalized set lookup.
             is_num = lambda x: isinstance(x, (int, float)) and not pd.isna(x)
+            if exact_len:
+                # 1-to-1 multiset match: lengths, multiplicities, and sorted numeric
+                # pairings must all match (no extra rows or subset-only matching).
+                if len(v1) != len(v2):
+                    return False
+                gold_numeric = sorted(float(x) for x in v1 if is_num(x))
+                pred_numeric = sorted(float(x) for x in v2 if is_num(x))
+                if len(gold_numeric) != len(pred_numeric):
+                    return False
+                for a, b in zip(gold_numeric, pred_numeric):
+                    if not values_close(a, b, tol, is_relative):
+                        return False
+                gold_other = Counter(normalize_value(x, tol, is_relative) for x in v1 if not is_num(x))
+                pred_other = Counter(normalize_value(x, tol, is_relative) for x in v2 if not is_num(x))
+                return gold_other == pred_other
+
+            # Subset membership check (only used when extra rows are explicitly allowed,
+            # e.g. content-based column lookup for keyed tables with exact_row_count=False).
             pred_numeric = sorted(float(x) for x in v2 if is_num(x))
             pred_other = {normalize_value(x, tol, is_relative) for x in v2 if not is_num(x)}
             for x in v1:
@@ -368,7 +389,7 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
                     return False
             return True
 
-    def csv_score(pred, gold, specified_columns_=[], score_rule_='divide', ignore_order_=False, total_scores_=1, thresholds_={}):
+    def csv_score(pred, gold, specified_columns_=[], score_rule_='divide', ignore_order_=False, total_scores_=1, thresholds_={}, exact_row_count_=True):
         """
         Compare CSV files and return detailed score, errors, and meaning.
         Returns:
@@ -381,146 +402,121 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
             gold_cols = gold.loc[:, specified_columns_]
             # Map filtered index to original index
             original_col_indices = [gold.columns.get_loc(col) for col in specified_columns_]
+            compared_names = list(specified_columns_)
         else:
             gold_cols = gold
             # No filtering, so indices are the same
             original_col_indices = list(range(len(gold.columns)))
-        pred_cols = pred
+            compared_names = list(gold.columns)
+
+        n_gold, n_pred = len(gold), len(pred)
+        length_mismatch = ((not ignore_order_) or exact_row_count_) and n_pred != n_gold
+
+        pred_names = list(pred.columns)
+        exact_pos, norm_pos = {}, {}
+        for pos, name in enumerate(pred_names):
+            exact_pos.setdefault(name, pos)
+            norm_pos.setdefault(_normalize_column_name(name), pos)
+
+        def by_name(col):
+            if col in exact_pos:
+                return exact_pos[col]
+            return norm_pos.get(_normalize_column_name(col))
+
+        # A prediction column that carries the name of a gold column is reserved for that
+        # gold column so it cannot stand in for a differently named column.
+        reserved = {by_name(col) for col in gold.columns if by_name(col) is not None}
 
         t_gold_list = gold_cols.transpose().values.tolist()
-        t_pred_list = pred_cols.transpose().values.tolist()
+        t_pred_list = pred.transpose().values.tolist()
+        used_pred_cols = set()
 
-        max_elements = 10000
-        if t_gold_list and len(t_gold_list[0]) > max_elements:
-            t_gold_list = [col[:max_elements] for col in t_gold_list]
-        if not ignore_order_:
-            if t_pred_list and len(t_pred_list[0]) > max_elements:
-                t_pred_list = [col[:max_elements] for col in t_pred_list]
+        def find_matching_pred_col(col_name, gold_col, orig_idx):
+            named_pos = by_name(col_name)
+            if named_pos is not None:
+                if named_pos in used_pred_cols:
+                    return None
+                if vectors_match(gold_col, t_pred_list[named_pos], orig_idx,
+                                 ignore_order_=ignore_order_, thresholds_dict=thresholds_,
+                                 exact_len=exact_row_count_):
+                    used_pred_cols.add(named_pos)
+                    return named_pos
+                return None
+            for j, pred_col in enumerate(t_pred_list):
+                if j in reserved or j in used_pred_cols:
+                    continue
+                if vectors_match(gold_col, pred_col, orig_idx,
+                                 ignore_order_=ignore_order_, thresholds_dict=thresholds_,
+                                 exact_len=exact_row_count_):
+                    used_pred_cols.add(j)
+                    return j
+            return None
 
-        # Pre-compute hashes for pred columns for O(1) lookup
-        pred_hashes = {}
-        for j, pred_col in enumerate(t_pred_list):
-            tol, is_rel = get_tolerance_info(j, thresholds_)
-            h = vector_to_hashable(pred_col, tol, is_relative=is_rel, do_sort=ignore_order_)
-            if h not in pred_hashes:
-                pred_hashes[h] = j
+        def build_unmatched_error(col_name, gold_col, tol, is_rel, rule_note):
+            pred_normalized_sets = []
+            for pred_col in t_pred_list:
+                normalized = [normalize_value(x, tol, is_relative=is_rel) for x in pred_col]
+                pred_normalized_sets.append(set(normalized))
+
+            shuffled_gold = gold_col.copy()
+            random.shuffle(shuffled_gold)
+            unmatched = []
+            max_count = 50
+            max_str_len = 5000
+            for val in shuffled_gold:
+                val_norm = normalize_value(val, tol, is_relative=is_rel)
+                found_val = any(val_norm in pred_set for pred_set in pred_normalized_sets)
+                if not found_val:
+                    unmatched.append(val)
+                    if len(unmatched) >= max_count:
+                        break
+                    sample_str = ", ".join([str(v) for v in unmatched])
+                    if len(sample_str) >= max_str_len:
+                        break
+
+            if unmatched:
+                if len(unmatched) == len(gold_col) and all(isinstance(x, str) for x in gold_col):
+                    logging.warning(f"{col_name}: no values matched, scoring 0 for entire column")
+                full_str = ", ".join([str(v) for v in unmatched])
+                sample_str = full_str[:max_str_len] + "..." if len(full_str) > max_str_len else full_str
+                return f"Column '{col_name}' does not match: expected values {sample_str} but none found in prediction ({rule_note})"
+            return f"Column '{col_name}' does not match: values are completely different from expected ({rule_note})"
 
         errors = []
-        if score_rule_ == "all":
+        if length_mismatch:
+            reason = "rows are compared in order" if not ignore_order_ else "exact row count is required"
+            for col_name in compared_names:
+                errors.append(
+                    f"Column '{col_name}' does not match: output has {n_pred} rows but gold has {n_gold} rows, and {reason}"
+                )
+            pre_score = 0.0
+        elif score_rule_ == "all":
             pre_score = total_scores_
             for i, gold_col in enumerate(t_gold_list):
                 orig_idx = original_col_indices[i]
+                col_name = compared_names[i]
                 tol, is_rel = get_tolerance_info(orig_idx, thresholds_)
-                gold_hash = vector_to_hashable(gold_col, tol, is_relative=is_rel, do_sort=ignore_order_)
-                # Fast hash lookup first
-                if gold_hash in pred_hashes:
-                    continue
-                # Fallback to exact comparison if hash miss (due to tolerance)
-                found = False
-                for pred_col in t_pred_list:
-                    if vectors_match(gold_col, pred_col, orig_idx, ignore_order_=ignore_order_, thresholds_dict=thresholds_):
-                        found = True
-                        break
-                if not found:
+                if find_matching_pred_col(col_name, gold_col, orig_idx) is None:
                     pre_score = 0
-                    # Get column info
-                    col_name = specified_columns_[i] if specified_columns_ else f"Column index {i}"
-                    # Get unmatched values using same normalization as vectors_match
-                    pred_normalized_sets = []
-                    for pred_col in t_pred_list:
-                        normalized = [normalize_value(x, tol, is_relative=is_rel) for x in pred_col]
-                        pred_normalized_sets.append(set(normalized))
-
-                    # Shuffle gold_col and find unmatched values (stop when count or string length limit reached)
-                    shuffled_gold = gold_col.copy()
-                    random.shuffle(shuffled_gold)
-                    unmatched = []
-                    max_count = 50  # Maximum number of unmatched values
-                    max_str_len = 5000  # Maximum total string length for sample
-                    for val in shuffled_gold:
-                        val_norm = normalize_value(val, tol, is_relative=is_rel)
-                        found_val = any(val_norm in pred_set for pred_set in pred_normalized_sets)
-                        if not found_val:
-                            unmatched.append(val)
-                            # Stop if count limit reached
-                            if len(unmatched) >= max_count:
-                                break
-                            # Stop if string length limit reached
-                            sample_str = ", ".join([str(v) for v in unmatched])
-                            if len(sample_str) >= max_str_len:
-                                break
-
-                    if unmatched:
-                        if len(unmatched) == len(gold_col) and all(isinstance(x, str) for x in gold_col):
-                            logging.warning(f"Column '{col_name}': match score 0.0/1.0, all values unmatched")
-                        full_str = ", ".join([str(v) for v in unmatched])
-                        if len(full_str) > max_str_len:
-                            sample_str = full_str[:max_str_len] + "..."
-                        else:
-                            sample_str = full_str
-                        error_msg = f"Column '{col_name}' does not match: expected values {sample_str} but none found in prediction (score_rule='all' requires all columns to match)"
-                    else:
-                        error_msg = f"Column '{col_name}' does not match: values are completely different from expected (score_rule='all' requires all columns to match)"
-                    errors.append(error_msg)
+                    errors.append(build_unmatched_error(
+                        col_name, gold_col, tol, is_rel,
+                        "score_rule='all' requires all columns to match"
+                    ))
         elif score_rule_ == "divide":
             matches = 0
             total = len(t_gold_list) if t_gold_list else 1
 
             for i, gold_col in enumerate(t_gold_list):
                 orig_idx = original_col_indices[i]
+                col_name = compared_names[i]
                 tol, is_rel = get_tolerance_info(orig_idx, thresholds_)
-                gold_hash = vector_to_hashable(gold_col, tol, is_relative=is_rel, do_sort=ignore_order_)
-                # Fast hash lookup first
-                if gold_hash in pred_hashes:
+                if find_matching_pred_col(col_name, gold_col, orig_idx) is not None:
                     matches += total_scores_
-                    continue
-                # Fallback to exact comparison
-                found = False
-                for pred_col in t_pred_list:
-                    if vectors_match(gold_col, pred_col, orig_idx, ignore_order_=ignore_order_, thresholds_dict=thresholds_):
-                        found = True
-                        matches += total_scores_
-                        break
-                if not found:
-                    # Get column info
-                    col_name = specified_columns_[i] if specified_columns_ else f"Column index {i}"
-                    # Get unmatched values using same normalization as vectors_match
-                    pred_normalized_sets = []
-                    for pred_col in t_pred_list:
-                        normalized = [normalize_value(x, tol, is_relative=is_rel) for x in pred_col]
-                        pred_normalized_sets.append(set(normalized))
-
-                    # Shuffle gold_col and find unmatched values (stop when count or string length limit reached)
-                    shuffled_gold = gold_col.copy()
-                    random.shuffle(shuffled_gold)
-                    unmatched = []
-                    max_count = 50  # Maximum number of unmatched values
-                    max_str_len = 5000  # Maximum total string length for sample
-                    for val in shuffled_gold:
-                        val_norm = normalize_value(val, tol, is_relative=is_rel)
-                        found_val = any(val_norm in pred_set for pred_set in pred_normalized_sets)
-                        if not found_val:
-                            unmatched.append(val)
-                            # Stop if count limit reached
-                            if len(unmatched) >= max_count:
-                                break
-                            # Stop if string length limit reached
-                            sample_str = ", ".join([str(v) for v in unmatched])
-                            if len(sample_str) >= max_str_len:
-                                break
-
-                    if unmatched:
-                        if len(unmatched) == len(gold_col) and all(isinstance(x, str) for x in gold_col):
-                            logging.warning(f"{col_name}: no values matched, scoring 0 for entire column")
-                        full_str = ", ".join([str(v) for v in unmatched])
-                        if len(full_str) > max_str_len:
-                            sample_str = full_str[:max_str_len] + "..."
-                        else:
-                            sample_str = full_str
-                        error_msg = f"Column '{col_name}' does not match: expected values {sample_str} but none found in prediction (score_rule='divide' scores each column independently)"
-                    else:
-                        error_msg = f"Column '{col_name}' does not match: values are completely different from expected (score_rule='divide' scores each column independently)"
-                    errors.append(error_msg)
+                else:
+                    errors.append(build_unmatched_error(
+                        col_name, gold_col, tol, is_rel,
+                        "score_rule='divide' scores each column independently"
+                    ))
 
             pre_score = matches / total
 
@@ -532,6 +528,8 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
 
         if ignore_order_:
             meaning += " (ignoring row order)"
+        if exact_row_count_:
+            meaning += ", exact row count"
 
         if score_rule_ == "all":
             meaning += " with score rule 'all' (all columns must match for full score)"
@@ -617,7 +615,8 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
             return [pos for pos in range(len(pred_names))
                     if pos not in reserved
                     and vectors_match(gold_values, pred.iloc[:, pos].tolist(), orig_idx,
-                                      ignore_order_=ignore_order_, thresholds_dict=thresholds_)]
+                                      ignore_order_=ignore_order_, thresholds_dict=thresholds_,
+                                      exact_len=exact_row_count_)]
 
         taken, alternates = set(), {}
         for col in needed:  # key columns come first in `needed`
@@ -696,17 +695,22 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
                 used[p_idx[q]] = True
 
         length_mismatch = ((not ignore_order_) or exact_row_count_) and n_pred != n_gold
-        if not ignore_order_:
+        missing_key_cols = [k for k in key_columns_ if k not in mapping] if (ignore_order_ and key_columns_) else []
+        duplicate_key_errors = []
+
+        if length_mismatch:
+            pass
+        elif not ignore_order_:
             m = min(n_gold, n_pred)
             pair[:m] = np.arange(m)
             used[:m] = True
-        else:
-            if key_columns_ and all(k in mapping for k in key_columns_):
+        elif key_columns_:
+            if not missing_key_cols:
                 gold_tokens = {k: gcell(k).key_tokens() for k in key_columns_}
                 pred_tokens = {k: pcell(mapping[k]).key_tokens() for k in key_columns_}
 
                 def grouped(g_rows_, p_rows_, keys):
-                    """Yield (gold rows, prediction rows) that share the same values in `keys`."""
+                    """Yield (key, gold rows, prediction rows) that share the same values in `keys`."""
                     gold_groups, pred_groups = {}, {}
                     for i in g_rows_:
                         gold_groups.setdefault(tuple(gold_tokens[k][i] for k in keys), []).append(i)
@@ -716,29 +720,42 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
                             pred_groups.setdefault(key, []).append(j)
                     for key, g_idx in gold_groups.items():
                         if key in pred_groups:
-                            yield g_idx, pred_groups[key]
+                            yield key, g_idx, pred_groups[key]
 
                 non_key_cols = [col for col in value_cols if col not in key_columns_]
-                for g_idx, p_idx in grouped(range(n_gold), range(n_pred), key_columns_):
-                    if len(g_idx) == 1 and len(p_idx) == 1:
+                for key_val, g_idx, p_idx in grouped(range(n_gold), range(n_pred), key_columns_):
+                    if len(p_idx) > len(g_idx):
+                        # Reject duplicate rows for the same key beyond gold multiplicity so
+                        # an output cannot list multiple candidate answers for one key.
+                        used[p_idx] = True
+                        duplicate_key_errors.append(
+                            f"key {key_val!r} appears {len(p_idx)} times in output, expected {len(g_idx)}"
+                        )
+                    elif len(g_idx) == 1 and len(p_idx) == 1:
                         pair[g_idx[0]] = p_idx[0]
                         used[p_idx[0]] = True
                     else:
                         assign(g_idx, p_idx, non_key_cols)
 
-                # A record whose key differs in some components (typically an entity spelled
-                # differently) is recovered by matching on the remaining key components,
-                # provided all its other compared values agree. Fewer dropped components
-                # are tried first.
+                # Partial-key and unmatched-key recovery is allowed only when candidate
+                # prediction rows do not outnumber the remaining gold rows
+                # (len(p_idx) <= len(g_idx) and len(p_left) <= len(g_left)). This lets
+                # honest exact-sized answers with synonym key labels still align, while
+                # blocking padded/fake-key grid cherry-picking.
                 for n_kept in range(len(key_columns_) - 1, 0, -1):
                     for kept in itertools.combinations(key_columns_, n_kept):
                         g_left, p_left = np.flatnonzero(pair < 0), np.flatnonzero(~used)
                         if not len(g_left) or not len(p_left):
                             break
-                        for g_idx, p_idx in grouped(g_left.tolist(), p_left.tolist(), list(kept)):
-                            assign(g_idx, p_idx, non_key_cols, require_full=True)
-            # Gold rows whose key does not occur in the prediction (or that could not be
-            # keyed at all) are paired by content with the prediction rows still unused.
+                        for _, g_idx, p_idx in grouped(g_left.tolist(), p_left.tolist(), list(kept)):
+                            if len(p_idx) <= len(g_idx):
+                                assign(g_idx, p_idx, non_key_cols, require_full=True)
+
+                g_left, p_left = np.flatnonzero(pair < 0), np.flatnonzero(~used)
+                if len(g_left) and len(p_left) and len(p_left) <= len(g_left):
+                    assign(g_left, p_left, value_cols)
+        else:
+            # Unkeyed record-aligned comparison (key_columns == []): pair whole rows by content.
             g_left, p_left = np.flatnonzero(pair < 0), np.flatnonzero(~used)
             if len(g_left) and len(p_left):
                 assign(g_left, p_left, value_cols)
@@ -763,6 +780,11 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
             if length_mismatch:
                 reason = "rows are compared in order" if not ignore_order_ else "exactly that many rows are expected"
                 errors.append(f"Column '{col}' does not match: output has {n_pred} rows but gold has {n_gold} rows, and {reason}")
+                continue
+            if missing_key_cols:
+                errors.append(
+                    f"Column '{col}' does not match: required key column(s) {missing_key_cols} not found in output"
+                )
                 continue
             if col not in mapping:
                 errors.append(f"Column '{col}' does not match: the output has no column with this name and no other output column carries its values")
@@ -789,6 +811,8 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
                 detail = f"{len(bad) + n_unpaired} of {n_gold} gold records disagree with the output row they were paired with"
                 if n_unpaired:
                     detail += f" ({n_unpaired} gold records have no counterpart in the output)"
+                if duplicate_key_errors:
+                    detail += f"; duplicate keys rejected ({'; '.join(duplicate_key_errors[:3])})"
                 if examples:
                     detail += f", e.g. {examples}"
                 errors.append(f"Column '{col}' (output column '{pred_names[pos]}') does not match: {detail}")
@@ -929,39 +953,8 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
             'gold_data': None
         }
 
-    # Fast row count using wc -l (much faster than iterating in Python)
-    import subprocess
     try:
-        output_total_rows = int(subprocess.run(['wc', '-l', output_file_name], capture_output=True, text=True).stdout.split()[0]) - 1
-    except Exception:
-        output_total_rows = sum(1 for _ in open(output_file_name)) - 1
-
-    max_gold_rows = 0
-    for gold_file in gold_file_name:
-        if os.path.exists(gold_file):
-            try:
-                gold_rows = int(subprocess.run(['wc', '-l', gold_file], capture_output=True, text=True).stdout.split()[0]) - 1
-            except Exception:
-                gold_rows = sum(1 for _ in open(gold_file)) - 1
-            max_gold_rows = max(max_gold_rows, gold_rows)
-
-    # If output has fewer rows than gold, score 0 immediately
-    if output_total_rows < max_gold_rows:
-        return {
-            'score': 0,
-            'errors': [f'Row count mismatch: output has {output_total_rows} rows, gold has {max_gold_rows} rows (output too short)'],
-            'meaning': f"Failed: output ({output_total_rows} rows) has fewer rows than gold ({max_gold_rows} rows)",
-            'output_data': None,
-            'gold_data': None
-        }
-
-    # Read output file (limit rows when ignore_order=False, matching csv_score logic).
-    # The record-aligned comparison (key_columns) reads and compares every row.
-    all_ignore_order_false = all(not io for io in ignore_order)
-    any_record_aligned = any(key is not None for key in key_columns)
-    try:
-        df1 = pd.read_csv(output_file_name, low_memory=False,
-                           nrows=10000 if (all_ignore_order_false and output_total_rows > 10000 and not any_record_aligned) else None)
+        df1 = pd.read_csv(output_file_name, low_memory=False)
         if df1.empty:
             return {
                 'score': 0,
@@ -982,7 +975,7 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
 
     for i in range(len(gold_file_name)):
         try:
-            df2 = pd.read_csv(gold_file_name[i], low_memory=False, nrows=None if key_columns[i] is not None else 10000)
+            df2 = pd.read_csv(gold_file_name[i], low_memory=False)
             if df2.empty:
                 output.append(0)
                 output_errors.append(['Gold file is empty'])
@@ -993,6 +986,12 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
             output.append(0)
             output_errors.append([f'Failed to read gold CSV: {e}'])
             output_meanings.append(f"Error reading gold file '{os.path.basename(gold_file_name[i])}': {e}")
+            continue
+
+        if len(df1) < len(df2):
+            output.append(0)
+            output_errors.append([f'Row count mismatch: output has {len(df1)} rows, gold has {len(df2)} rows (output too short)'])
+            output_meanings.append(f"Failed: output ({len(df1)} rows) has fewer rows than gold ({len(df2)} rows)")
             continue
 
         # Save output_data and gold_data (incremental to_string to avoid full conversion on large files)
@@ -1030,7 +1029,7 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
             if alternatives[i] is not None:
                 meaning += f" Records listed in '{os.path.basename(alternatives[i]['file'])}' were accepted in place of gold records with the same {', '.join(map(str, alternatives[i]['group_by'])) or 'position in the answer'}."
         else:
-            pre_score, errors, meaning = csv_score(df1, df2, specified_columns_=specified_columns[i], ignore_order_=ignore_order[i], thresholds_=resolved_thresholds)
+            pre_score, errors, meaning = csv_score(df1, df2, specified_columns_=specified_columns[i], ignore_order_=ignore_order[i], thresholds_=resolved_thresholds, exact_row_count_=exact_row_count[i])
         output.append(pre_score)
         output_errors.append(errors)
         output_meanings.append(meaning)
