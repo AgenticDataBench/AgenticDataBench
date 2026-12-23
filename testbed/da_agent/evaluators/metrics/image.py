@@ -11,11 +11,105 @@ Reference: https://github.com/yiyihum/da-code/tree/main/da_agent/evaluators/metr
 
 import numpy as np
 from PIL import Image
-import os, logging, json
+import os, logging, json, pickle
 from dataclasses import dataclass
 from typing import Dict, Optional, List, Any
 from fuzzywuzzy import fuzz
-import cv2 
+import cv2
+
+
+# Agent-produced .npy files come from untrusted outputs, so np.load(..., allow_pickle=True)
+# would allow arbitrary code execution in the evaluator. Plotprocess saves dicts of numpy
+# arrays/scalars, which unpickle using only these numpy classes.
+_NPY_ALLOWED_CLASSES = {
+    ("numpy", "ndarray"),
+    ("numpy", "dtype"),
+    ("numpy._core.multiarray", "_reconstruct"),
+    ("numpy.core.multiarray", "_reconstruct"),
+    ("numpy._core.multiarray", "scalar"),
+    ("numpy.core.multiarray", "scalar"),
+}
+
+
+class _RestrictedNpyUnpickler(pickle.Unpickler):
+    def find_class(self, module, name):
+        if (module, name) not in _NPY_ALLOWED_CLASSES:
+            raise pickle.UnpicklingError(f"{module}.{name} is not allowed in a .npy file")
+        return super().find_class(module, name)
+
+
+def load_untrusted_npy(path: str):
+    """Safely load a .npy file without allowing arbitrary pickle code execution."""
+    with open(path, "rb") as f:
+        version = np.lib.format.read_magic(f)
+        if version == (1, 0):
+            _, _, dtype = np.lib.format.read_array_header_1_0(f)
+        elif version in ((2, 0), (3, 0)):
+            _, _, dtype = np.lib.format.read_array_header_2_0(f)
+        else:
+            raise ValueError(f"Unsupported .npy format version: {version}")
+        if dtype.hasobject:
+            return _RestrictedNpyUnpickler(f, encoding="ASCII").load()
+    return np.load(path, allow_pickle=False)
+
+
+def _validate_chart_image(
+    image_path: str,
+    min_width: int = 100,
+    min_height: int = 100,
+    min_std: float = 1.0,
+    min_non_bg_ratio: float = 0.005,
+    bg_channel_tol: int = 5,
+) -> tuple[bool, str]:
+    """Check that a chart image exists, decodes cleanly, and is not tiny or blank."""
+    basename = os.path.basename(image_path)
+    if not os.path.exists(image_path):
+        return False, f"Requested chart '{basename}' does not exist"
+    try:
+        with Image.open(image_path) as img:
+            img.load()
+            width, height = img.size
+            if width < min_width or height < min_height:
+                return False, (
+                    f"Chart image '{basename}' is too small "
+                    f"({width}x{height}; minimum {min_width}x{min_height})"
+                )
+            # Composite RGBA onto white so fully transparent PNGs with hidden RGB
+            # channel variation are properly treated as blank.
+            rgba = img.convert("RGBA")
+            white_bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+            rgb = np.asarray(Image.alpha_composite(white_bg, rgba).convert("RGB"), dtype=np.int16)
+    except (OSError, ValueError, Image.DecompressionBombError) as e:
+        return False, f"Requested chart '{basename}' is unreadable: {e}"
+
+    std_val = float(rgb.astype(np.float32).std())
+    if std_val < min_std:
+        return False, (
+            f"Chart image '{basename}' appears blank or uniform "
+            f"(pixel std={std_val:.3f} < {min_std})"
+        )
+
+    flat = rgb.reshape(-1, 3)
+    packed = (
+        (flat[:, 0].astype(np.int32) << 16)
+        | (flat[:, 1].astype(np.int32) << 8)
+        | flat[:, 2].astype(np.int32)
+    )
+    vals, counts = np.unique(packed, return_counts=True)
+    mode_val = int(vals[int(np.argmax(counts))])
+    mode_rgb = np.array(
+        [(mode_val >> 16) & 255, (mode_val >> 8) & 255, mode_val & 255],
+        dtype=np.int16,
+    )
+    max_channel_diff = np.max(np.abs(flat - mode_rgb), axis=1)
+    non_bg_ratio = float(np.mean(max_channel_diff > bg_channel_tol))
+    if non_bg_ratio < min_non_bg_ratio:
+        return False, (
+            f"Chart image '{basename}' appears mostly blank "
+            f"(non-background pixel ratio={non_bg_ratio:.4f} < {min_non_bg_ratio})"
+        )
+
+    return True, ""
 
 @dataclass
 class ImageTest:
@@ -301,17 +395,23 @@ class ImageTest:
         results = results if isinstance(results, list) else [results]
         golds = golds if isinstance(golds, list) else [golds]
         score = 0.0
-        for gold in golds:
+        for i, gold in enumerate(golds):
             assert os.path.exists(gold), f'gold path {gold} do not exist'
-            image_name = os.path.basename(gold)
-            result = next((file for file in results if image_name in file), '')
+            if len(results) == len(golds):
+                result = results[i]
+            else:
+                image_name = os.path.basename(gold)
+                result = next((file for file in results if image_name in file), '')
             if not result or not os.path.exists(result):
                 # logging.error(f"could not find {image_name} in agent's results")
                 return (0.0, {'img': False})
-            result_img = np.array(Image.open(result).convert('L')) if not iscolor \
-                else np.array(Image.open(result))
-            gold_img = np.array(Image.open(gold).convert('L')) if not iscolor \
-                else np.array(Image.open(gold))
+            try:
+                with Image.open(result) as res_im:
+                    result_img = np.array(res_im.convert('L')) if not iscolor else np.array(res_im)
+                with Image.open(gold) as gold_im:
+                    gold_img = np.array(gold_im.convert('L')) if not iscolor else np.array(gold_im)
+            except (OSError, ValueError, Image.DecompressionBombError):
+                return (0.0, {'img': False})
             if gold_img.ndim == 3:
                 if result_img.ndim != 3:
                     return (0.0, {'img': False})
@@ -342,7 +442,11 @@ class ImageTest:
         if not os.path.exists(result_np):
             return {'score': 0.0, 'subplot_matches': {'single': False}, 'errors': ['Result numpy file not found']}
         assert os.path.exists(gold_np), f'the gold file {gold_np} does not exist'
-        results = np.load(result_np, allow_pickle=True).item()
+        try:
+            results = load_untrusted_npy(result_np).item()
+        except Exception as e:
+            return {'score': 0.0, 'subplot_matches': {'single': False},
+                    'errors': [f'Result numpy file could not be loaded safely: {e}']}
         golds = np.load(gold_np, allow_pickle=True).item()
 
         all_errors = []
@@ -540,6 +644,15 @@ def compare_image(output_file_name: str, gold_file_name: str, calculate_columns:
     gold_npy = os.path.splitext(gold_image)[0] + ".npy"
 
     output = {}
+
+    valid_img, validation_err = _validate_chart_image(result_image)
+    if not valid_img:
+        return {
+            'img': False,
+            'score': 0.0,
+            'errors': [validation_err],
+            'meaning': f"Image validation failed: {validation_err}",
+        }
 
     issize = 'figsize' in keys_compare
     meaning_parts.append("compare image pixel data")

@@ -48,7 +48,7 @@ Benchmark results are stored in [`testbed/results`](./testbed/results). Initial 
 
 We welcome community submissions to the [AgenticDataBench Leaderboard](https://agenticdatabench.github.io) across two tracks:
 
-- **DevSet Evaluation (246 public tasks)**: Run your agent locally with the official evaluator (`v1.2.2`) and submit your results (`.json` / `.jsonl`) for verification and DevSet ranking.
+- **DevSet Evaluation (246 public tasks)**: Run your agent locally with the official evaluator (`v1.2.3`) and submit your results (`.json` / `.jsonl`) for verification and DevSet ranking.
 - **TestSet Evaluation (98 private tasks)**: Submit your runnable agent code archive (`.tar.gz` or `.zip`) for sandboxed execution on the withheld private test set.
 
 **How to submit:**
@@ -114,6 +114,8 @@ After running, evaluate the results:
 cd testbed
 python3 evaluate.py --output_dir output/da-agent-qwen-{experiment_id}
 ```
+
+The evaluator lists the tasks that have no result and prints two averages: `average_score` covers only the results found (useful when you ran a subset), and `average_score_all_tasks` covers every task in `--eval_json`, with a missing result counted as 0. The two are equal when every task has a result.
 
 <div align="center">
 <img src="docs/img/pipeline.png" width="400px">
