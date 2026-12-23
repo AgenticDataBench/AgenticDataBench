@@ -1,0 +1,18 @@
+testbed/da_agent/evaluators/metrics/image.py
+  h_90fd55551cd52a 14,18-112,398,400-404,408-414,445-449,648-656
+testbed/da_agent/evaluators/metrics/table.py
+  h_90fd55551cd52a 14,155-157,160,172-177,205,217,220-226,339,343-360,392,405,410,412-413,415-475,477-483,486-493,497,499,501-504,511,513,515-519,531-532,618-619,698-703,707-708,713,723,726-734,740-744,750-758,784-788,814-815,957,978,991-996,1032
+testbed/tests/test_evaluator_regressions.py
+  h_90fd55551cd52a 11,18-20,27,125-365
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "633b52a59a93c424c7ac9d3836cc4cd6e3b1e081",
+  "prompts": {},
+  "humans": {
+    "h_90fd55551cd52a": {
+      "author": "wendaizhou <wendaizhou.wdz@antgroup.com>"
+    }
+  }
+}
