@@ -1,0 +1,26 @@
+testbed/tests/test_evaluator_regressions.py
+  s_134b1cc2e3c87e::t_3bfec58ee3648b 28,367-527
+  s_134b1cc2e3c87e::t_033f89d0a62364 528-529
+testbed/da_agent/evaluators/metrics/ml.py
+  s_134b1cc2e3c87e::t_1841db7e237f6c 40,62-65,260-264,266-279,281-304
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "8414cf8af26163d2ab57221ebdca1b3456a5e9c1",
+  "prompts": {},
+  "sessions": {
+    "s_134b1cc2e3c87e": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "915cbdf0-8fc2-4620-9fca-b9682d17a000",
+        "model": "gemini-4-neon-xhigh"
+      },
+      "human_author": "wendaizhou <wendaizhou.wdz@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1841db7e237f6c": 3,
+    "t_3bfec58ee3648b": 3
+  }
+}
