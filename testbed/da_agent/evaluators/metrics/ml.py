@@ -37,7 +37,7 @@ def compare_model(
     metric: Union[str, Callable] = 'accuracy',
     lower_bound: float = 0.0,
     upper_bound: float = 1.0,
-    align_duplicates: bool = False
+    align_duplicates: bool = True
 ) -> Dict[str, Any]:
     """
     Evaluate model performance with flexible table matching.
@@ -59,12 +59,10 @@ def compare_model(
             value is attached to the right row.
         lower_bound: Lower bound for score normalization
         upper_bound: Upper bound for score normalization
-        align_duplicates: Only used when matched_columns are column names. When several rows share
-            the same matched_columns values, pair the k-th such row of the output with the k-th such
-            row of the gold file instead of joining every output row with every gold row. Use it
-            whenever matched_columns do not identify a row uniquely (e.g. per-sample predictions
-            keyed only by their true label); a plain join would then compare each prediction with
-            the predictions of other samples.
+        align_duplicates: Retained for backward compatibility. When matched_columns are column
+            names, rows that share the same matched_columns values are always paired one to one in
+            order of appearance (same rule as index-based matching), so duplicate output keys cannot
+            inflate the matched row count, hide unmatched gold rows, or dilute metric errors.
 
     Returns:
         dict: {'score': float, 'errors': list[str]}
@@ -259,24 +257,51 @@ def compare_model(
                     'gold_data': None
                 }
 
-            merge_keys = list(matched_columns)
-            if align_duplicates:
-                # Number the rows that share a key in order of appearance and join on that
-                # number too, so duplicate keys are paired one to one instead of crossed.
+            merge_keys = list(dict.fromkeys(matched_columns))
+            # Always pair rows sharing a key one to one in order of appearance so duplicate
+            # output rows cannot inflate the matched row count, hide unmatched gold rows, or
+            # dilute metric errors (same rule as index-based matching).
+            if result_df.duplicated(subset=merge_keys).any() or gold_df.duplicated(subset=merge_keys).any():
                 occurrence = '__occurrence__'
-                result_df = result_df.assign(**{occurrence: result_df.groupby(merge_keys, dropna=False).cumcount()})
-                gold_df = gold_df.assign(**{occurrence: gold_df.groupby(merge_keys, dropna=False).cumcount()})
-                merge_keys = merge_keys + [occurrence]
+                while occurrence in result_df.columns or occurrence in gold_df.columns:
+                    occurrence = f'_{occurrence}_'
+                result_to_merge = result_df.assign(
+                    **{occurrence: result_df.groupby(merge_keys, dropna=False).cumcount()}
+                )
+                gold_to_merge = gold_df.assign(
+                    **{occurrence: gold_df.groupby(merge_keys, dropna=False).cumcount()}
+                )
+                join_keys = merge_keys + [occurrence]
+            else:
+                occurrence = None
+                result_to_merge = result_df
+                gold_to_merge = gold_df
+                join_keys = merge_keys
 
-            # Inner join to keep only matched rows
-            merged = pd.merge(
-                result_df,
-                gold_df,
-                on=merge_keys,
-                how='inner',
-                suffixes=('_result', '_gold')
-            )
-            if align_duplicates:
+            # Inner join to keep only matched rows (strictly one-to-one per gold row)
+            try:
+                merged = pd.merge(
+                    result_to_merge,
+                    gold_to_merge,
+                    on=join_keys,
+                    how='inner',
+                    suffixes=('_result', '_gold'),
+                    validate='one_to_one',
+                )
+            except ValueError as e:
+                logging.warning(f"Failed to align rows on matched_columns={matched_columns}: {e}")
+                errors.append(
+                    f"Failed to align rows on matched_columns={matched_columns}: {e}"
+                )
+                return {
+                    'score': 0.0,
+                    'errors': errors,
+                    'meaning': meaning,
+                    'output_data': None,
+                    'gold_data': None
+                }
+
+            if occurrence is not None:
                 merged = merged.drop(columns=[occurrence])
 
             # Check if gold has rows that don't match output

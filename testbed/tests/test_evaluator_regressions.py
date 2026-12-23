@@ -25,6 +25,7 @@ sys.path.insert(0, str(TESTBED_ROOT))
 
 from da_agent.evaluators import evaluation  # noqa: E402
 from da_agent.evaluators.metrics.image import compare_image  # noqa: E402
+from da_agent.evaluators.metrics.ml import compare_model  # noqa: E402
 from da_agent.evaluators.metrics.table import compare_csv  # noqa: E402
 
 
@@ -361,6 +362,169 @@ class ImageHardeningTests(unittest.TestCase):
         res = compare_image(str(out_png), str(self.gold_png), calculate_columns=["type"])
         self.assertEqual(res["score"], 0.0)
         self.assertFalse(sentinel.exists())
+
+
+class ModelHardeningTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def write_csv(self, name, content):
+        path = self.root / name
+        path.write_text(content, encoding="utf-8")
+        return str(path)
+
+    def test_sports_08_and_sports_09_repeated_row_cannot_score_full_marks(self):
+        cases = [
+            ("sports_08", "ANOVA_H_P", 0.01),
+            ("sports_09", "ANOVA_Height_P", 0.05),
+        ]
+        for task_id, metric_name, upper_bound in cases:
+            with self.subTest(task=task_id):
+                gold = str(TESTBED_ROOT / "gold" / task_id / "result.csv")
+                # Reference gold still scores 1.0
+                ref_res = compare_model(
+                    gold,
+                    gold,
+                    matched_columns=["metric"],
+                    calculate_columns=["value"],
+                    metric="mse",
+                    lower_bound=0,
+                    upper_bound=upper_bound,
+                )
+                self.assertEqual(ref_res["score"], 1.0)
+
+                # Repeating a single known row 22 times cannot hide the 21 missing gold rows
+                repeated = self.write_csv(
+                    f"{task_id}_repeated.csv",
+                    "metric,value\n" + f"{metric_name},0.0\n" * 22,
+                )
+                res = compare_model(
+                    repeated,
+                    gold,
+                    matched_columns=["metric"],
+                    calculate_columns=["value"],
+                    metric="mse",
+                    lower_bound=0,
+                    upper_bound=upper_bound,
+                )
+                self.assertAlmostEqual(res["score"], 1.0 / 22.0, places=6)
+                self.assertTrue(any("21 row(s)" in err for err in res["errors"]))
+
+    def test_healthcare_05_repeated_row_and_error_dilution_blocked(self):
+        gold = str(TESTBED_ROOT / "gold" / "healthcare_05" / "result.csv")
+        ref_res = compare_model(
+            gold,
+            gold,
+            matched_columns=["test", "comparison"],
+            calculate_columns=["statistic", "p_value", "significant"],
+            metric="mae",
+        )
+        self.assertEqual(ref_res["score"], 1.0)
+
+        # Repeating 1 matching row 4 times cannot score 1.0
+        repeated = self.write_csv(
+            "healthcare_05_repeated.csv",
+            "test,comparison,statistic,p_value,significant\n"
+            + "Dunn post-hoc,Diabetes vs Stroke,,0.0,True\n" * 4,
+        )
+        res = compare_model(
+            repeated,
+            gold,
+            matched_columns=["test", "comparison"],
+            calculate_columns=["statistic", "p_value", "significant"],
+            metric="mae",
+        )
+        self.assertAlmostEqual(res["score"], 0.25, places=6)
+        self.assertTrue(any("3 row(s)" in err for err in res["errors"]))
+
+        # Providing all 4 keys with bogus values plus 10,000 copies of one right row cannot dilute MAE
+        diluted = self.write_csv(
+            "healthcare_05_diluted.csv",
+            "test,comparison,statistic,p_value,significant\n"
+            "Kruskal-Wallis,all,0.0,0.0,True\n"
+            "Dunn post-hoc,Diabetes vs CKD,,0.0,True\n"
+            "Dunn post-hoc,Stroke vs CKD,,0.0,True\n"
+            + "Dunn post-hoc,Diabetes vs Stroke,,0.0,True\n" * 10000,
+        )
+        res_dil = compare_model(
+            diluted,
+            gold,
+            matched_columns=["test", "comparison"],
+            calculate_columns=["statistic", "p_value", "significant"],
+            metric="mae",
+        )
+        self.assertEqual(res_dil["score"], 0.0)
+
+    def test_duplicate_key_guessing_uses_first_occurrence_only(self):
+        gold = self.write_csv("gold.csv", "metric,value\nA,0.5\nB,0.8\n")
+        pred = self.write_csv("pred.csv", "metric,value\nA,0.0\nA,0.5\nB,0.8\n")
+        res = compare_model(
+            pred,
+            gold,
+            matched_columns=["metric"],
+            calculate_columns=["value"],
+            metric="mae",
+            lower_bound=0.0,
+            upper_bound=0.1,
+        )
+        # First A row (0.0) has error 0.5 -> MAE = 0.25 > upper_bound 0.1 -> score 0.0
+        self.assertEqual(res["score"], 0.0)
+
+    def test_duplicate_gold_keys_always_paired_one_to_one(self):
+        gold = self.write_csv("gold.csv", "label,pred\n0,0\n0,1\n1,1\n1,0\n")
+        for align_duplicates in (True, False):
+            with self.subTest(align_duplicates=align_duplicates):
+                res = compare_model(
+                    gold,
+                    gold,
+                    matched_columns=["label"],
+                    calculate_columns=["pred"],
+                    metric="accuracy",
+                    align_duplicates=align_duplicates,
+                )
+                self.assertEqual(res["score"], 1.0)
+
+                # Only one row per key leaves half of gold unmatched
+                half = self.write_csv(f"half_{align_duplicates}.csv", "label,pred\n0,0\n1,1\n")
+                res_half = compare_model(
+                    half,
+                    gold,
+                    matched_columns=["label"],
+                    calculate_columns=["pred"],
+                    metric="accuracy",
+                    align_duplicates=align_duplicates,
+                )
+                self.assertAlmostEqual(res_half["score"], 0.5, places=6)
+
+    def test_edge_cases_occurrence_column_nan_and_dtype_mismatch(self):
+        # Input already contains a column named __occurrence__
+        gold = self.write_csv("gold_occ.csv", "metric,__occurrence__,value\nA,10,1.0\nB,20,2.0\n")
+        pred = self.write_csv("pred_occ.csv", "metric,__occurrence__,value\nA,10,1.0\nA,10,1.0\n")
+        res = compare_model(
+            pred,
+            gold,
+            matched_columns=["metric"],
+            calculate_columns=["value"],
+            metric="mae",
+            lower_bound=0.0,
+            upper_bound=0.1,
+        )
+        self.assertAlmostEqual(res["score"], 0.5, places=6)
+
+        # Incompatible key dtypes (all-empty float64 vs string) return 0 cleanly instead of raising
+        gold_str = self.write_csv("gold_str.csv", "metric,value\nA,1.0\nB,2.0\n")
+        pred_empty_keys = self.write_csv("pred_nan.csv", "metric,value\n,1.0\n,2.0\n")
+        res_bad = compare_model(
+            pred_empty_keys,
+            gold_str,
+            matched_columns=["metric"],
+            calculate_columns=["value"],
+            metric="mae",
+        )
+        self.assertEqual(res_bad["score"], 0.0)
+        self.assertTrue(len(res_bad["errors"]) > 0)
 
 
 if __name__ == "__main__":
