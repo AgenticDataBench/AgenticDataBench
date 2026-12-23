@@ -150,7 +150,10 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
                                (an empty list is allowed) switches on the record-aligned comparison:
                                * columns are paired by name first (case-insensitive); only a gold column
                                  whose name is absent from the output may be paired by content, so
-                                 values written under the wrong header are not accepted;
+                                 values written under the wrong header are not accepted. Nothing is
+                                 paired by content when the gold file has fewer than 5 rows and the
+                                 output has more than 10 other columns and more than 3 times as many
+                                 as the gold file;
                                * rows are paired by key when ignore_order is True, or by position when
                                  it is False. When key_columns is non-empty, all key columns must be
                                  present in the output (by name or content) and no key may appear more
@@ -389,6 +392,17 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
                     return False
             return True
 
+    def too_wide_to_pair_by_content(pred, gold, reserved):
+        """
+        Whether the output has too many columns to look a gold column up by its values.
+        A gold column whose name is absent from the output may match any other column, so
+        when the gold file has only a few rows each extra column is one more guess: a
+        single row of 201 numbers matched a one-value gold file. Columns that carry a gold
+        column's name are not counted, and are still compared as usual. With more rows a
+        whole column can't be guessed, so extra columns are harmless there.
+        """
+        return len(gold) < 5 and len(pred.columns) - len(reserved) > max(10, 3 * len(gold.columns))
+
     def csv_score(pred, gold, specified_columns_=[], score_rule_='divide', ignore_order_=False, total_scores_=1, thresholds_={}, exact_row_count_=True):
         """
         Compare CSV files and return detailed score, errors, and meaning.
@@ -427,6 +441,8 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
         # gold column so it cannot stand in for a differently named column.
         reserved = {by_name(col) for col in gold.columns if by_name(col) is not None}
 
+        too_wide = too_wide_to_pair_by_content(pred, gold, reserved)
+
         t_gold_list = gold_cols.transpose().values.tolist()
         t_pred_list = pred.transpose().values.tolist()
         used_pred_cols = set()
@@ -441,6 +457,8 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
                                  exact_len=exact_row_count_):
                     used_pred_cols.add(named_pos)
                     return named_pos
+                return None
+            if too_wide:
                 return None
             for j, pred_col in enumerate(t_pred_list):
                 if j in reserved or j in used_pred_cols:
@@ -609,7 +627,11 @@ def compare_csv(output_file_name: str, gold_file_name, **options) -> Dict[str, A
         # so it can never stand in for a differently named one.
         reserved = {by_name(col) for col in gold.columns if by_name(col) is not None}
 
+        too_wide = too_wide_to_pair_by_content(pred, gold, reserved)
+
         def content_candidates(col):
+            if too_wide:
+                return []
             gold_values = gold[col].tolist()
             orig_idx = gold.columns.get_loc(col)
             return [pos for pos in range(len(pred_names))
