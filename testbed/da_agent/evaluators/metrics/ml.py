@@ -62,7 +62,8 @@ def compare_model(
         align_duplicates: Retained for backward compatibility. When matched_columns are column
             names, rows that share the same matched_columns values are always paired one to one in
             order of appearance (same rule as index-based matching), so duplicate output keys cannot
-            inflate the matched row count, hide unmatched gold rows, or dilute metric errors.
+            inflate the matched row count, hide unmatched gold rows, or dilute metric errors. Gold
+            rows with the same key and the same calculated values count as matched by one output row.
 
     Returns:
         dict: {'score': float, 'errors': list[str]}
@@ -304,11 +305,17 @@ def compare_model(
             if occurrence is not None:
                 merged = merged.drop(columns=[occurrence])
 
-            # Check if gold has rows that don't match output
-            gold_matched_count = len(gold_df)
-            gold_unmatched_count = gold_matched_count - len(merged)
+            # Check if gold has rows that don't match output. Gold rows that share a key and
+            # hold the same calculated values ask for one answer, so one output row answers
+            # all of them (agriculture_25 repeats each yield once per temperature reading).
+            gold_matched_count = len(merged)
+            if occurrence is not None and calculate_columns and all(col in gold_df.columns for col in calculate_columns):
+                answered = gold_to_merge.merge(result_to_merge[join_keys], on=join_keys, how='inner')
+                same_answer = list(dict.fromkeys(merge_keys + list(calculate_columns)))
+                gold_matched_count = len(gold_df.merge(answered[same_answer].drop_duplicates(), on=same_answer, how='inner'))
+            gold_unmatched_count = len(gold_df) - gold_matched_count
             if gold_unmatched_count > 0:
-                match_ratio = len(merged) / gold_matched_count
+                match_ratio = gold_matched_count / len(gold_df)
                 logging.warning(f"{gold_unmatched_count} row(s) in gold file have no matching rows in output file based on matched_columns={matched_columns}")
                 errors.append(f"Gold file has {gold_unmatched_count} row(s) that could not be matched to output file based on matched_columns={matched_columns}. These rows are excluded from evaluation, resulting in a match ratio of {match_ratio:.2%} applied as penalty.")
 

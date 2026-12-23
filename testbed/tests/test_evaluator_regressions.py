@@ -498,6 +498,20 @@ class ModelHardeningTests(unittest.TestCase):
                 )
                 self.assertAlmostEqual(res_half["score"], 0.5, places=6)
 
+    def test_one_row_answers_gold_rows_that_repeat_the_same_value(self):
+        # agriculture_25 repeats each country/crop/year yield once per temperature reading
+        gold = self.write_csv("gold.csv", "key,temp,value\na,1,5.0\na,2,5.0\na,3,5.0\nb,1,7.0\n")
+
+        def score(text):
+            return compare_model(self.write_csv("pred.csv", text), gold, matched_columns=["key"],
+                                 calculate_columns=["value"], metric="mse", lower_bound=0, upper_bound=1)["score"]
+
+        self.assertEqual(score("key,value\na,5.0\nb,7.0\n"), 1.0)
+        # Copies still don't stand in for a key the output never answered
+        self.assertAlmostEqual(score("key,value\n" + "a,5.0\n" * 10), 0.75, places=6)
+        self.assertAlmostEqual(score("key,value\n" + "b,7.0\n" * 10), 0.25, places=6)
+        self.assertEqual(score("key,value\na,9.0\nb,7.0\n"), 0.0)
+
     def test_edge_cases_occurrence_column_nan_and_dtype_mismatch(self):
         # Input already contains a column named __occurrence__
         gold = self.write_csv("gold_occ.csv", "metric,__occurrence__,value\nA,10,1.0\nB,20,2.0\n")
