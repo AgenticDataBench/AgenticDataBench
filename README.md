@@ -115,6 +115,8 @@ cd testbed
 python3 evaluate.py --output_dir output/da-agent-qwen-{experiment_id}
 ```
 
+The evaluator lists the tasks that have no result and prints two averages: `average_score` covers only the results found (useful when you ran a subset), and `average_score_all_tasks` covers every task in `--eval_json`, with a missing result counted as 0. The two are equal when every task has a result.
+
 <div align="center">
 <img src="docs/img/pipeline.png" width="400px">
 </div>
