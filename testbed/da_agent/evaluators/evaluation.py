@@ -33,6 +33,9 @@ class Evaluator:
         self.output_dir = output_dir
         self.gold_dir = gold_dir
         self.timeout_second = timeout_seconds
+        # Task ids of the last evaluate() call: all requested ones, and those without a result.
+        self.task_ids = []
+        self.missing_task_ids = []
 
     def get_result_file(self, results: List, dir: str, isgold: bool):
         results = results if isinstance(results, list)\
@@ -356,6 +359,8 @@ class Evaluator:
             env_configs = [env_config] 
        
         eval_results = []
+        self.task_ids = [config['id'] for config in env_configs]
+        self.missing_task_ids = []
         pbar = tqdm(total=len(env_configs))
 
         for eval_config in env_configs:
@@ -365,6 +370,7 @@ class Evaluator:
             pbar.update(1)
             if not exist:
                 print(f"Result of Task {id} does not exist!")
+                self.missing_task_ids.append(id)
                 continue
             
             (config, eval_func) = eval_info
