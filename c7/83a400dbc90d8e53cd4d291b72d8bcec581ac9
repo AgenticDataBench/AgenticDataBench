@@ -1,0 +1,29 @@
+testbed/gold/financial_52/result_all_holdings_mv.csv
+  s_eb53986ddb528c::t_981f0e4c6d718c 1-45
+testbed/gold/financial_52/result_all_holdings_ratio.csv
+  s_eb53986ddb528c::t_0e7d19e25eff68 1-39
+testbed/gold/financial_71/result_all_holdings.csv
+  s_eb53986ddb528c::t_223074a3cf0c9e 1-134
+testbed/gold/financial_71/result_all_holdings_mv.csv
+  s_eb53986ddb528c::t_2c828b5e1709f9 1-104
+testbed/gold/financial_71/result_all_holdings_raw.csv
+  s_eb53986ddb528c::t_85457bf681bdfa 1-135
+testbed/tasks/dev.jsonl
+  s_eb53986ddb528c::t_6433486cd5c839 64,66,241
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "c783a400dbc90d8e53cd4d291b72d8bcec581ac9",
+  "prompts": {},
+  "sessions": {
+    "s_eb53986ddb528c": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "54f1395f-c28d-4949-9ef1-10d6d942bac0",
+        "model": "gemini-4-neon-xhigh"
+      },
+      "human_author": "wendaizhou <wendaizhou.wdz@antgroup.com>"
+    }
+  }
+}
