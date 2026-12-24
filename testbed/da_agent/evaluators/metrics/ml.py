@@ -62,8 +62,9 @@ def compare_model(
         align_duplicates: Retained for backward compatibility. When matched_columns are column
             names, rows that share the same matched_columns values are always paired one to one in
             order of appearance (same rule as index-based matching), so duplicate output keys cannot
-            inflate the matched row count, hide unmatched gold rows, or dilute metric errors. Gold
-            rows with the same key and the same calculated values count as matched by one output row.
+            inflate the matched row count, hide unmatched gold rows, or dilute metric errors. Only
+            when every repeated key in the gold file has a single set of calculate_columns values
+            does one output row count as matching all the gold rows with its key.
 
     Returns:
         dict: {'score': float, 'errors': list[str]}
@@ -262,7 +263,8 @@ def compare_model(
             # Always pair rows sharing a key one to one in order of appearance so duplicate
             # output rows cannot inflate the matched row count, hide unmatched gold rows, or
             # dilute metric errors (same rule as index-based matching).
-            if result_df.duplicated(subset=merge_keys).any() or gold_df.duplicated(subset=merge_keys).any():
+            gold_repeats_keys = gold_df.duplicated(subset=merge_keys).any()
+            if gold_repeats_keys or result_df.duplicated(subset=merge_keys).any():
                 occurrence = '__occurrence__'
                 while occurrence in result_df.columns or occurrence in gold_df.columns:
                     occurrence = f'_{occurrence}_'
@@ -305,14 +307,20 @@ def compare_model(
             if occurrence is not None:
                 merged = merged.drop(columns=[occurrence])
 
-            # Check if gold has rows that don't match output. Gold rows that share a key and
-            # hold the same calculated values ask for one answer, so one output row answers
-            # all of them (agriculture_25 repeats each yield once per temperature reading).
+            # Check if gold has rows that don't match output. When every key in the gold file has
+            # one set of calculated values, its repeated rows ask for one answer, so one output row
+            # answers all of them (agriculture_25 repeats each yield once per temperature reading).
+            # If any key has several (e.g. predictions keyed by true label), rows stay one to one.
             gold_matched_count = len(merged)
-            if occurrence is not None and calculate_columns and all(col in gold_df.columns for col in calculate_columns):
-                answered = gold_to_merge.merge(result_to_merge[join_keys], on=join_keys, how='inner')
-                same_answer = list(dict.fromkeys(merge_keys + list(calculate_columns)))
-                gold_matched_count = len(gold_df.merge(answered[same_answer].drop_duplicates(), on=same_answer, how='inner'))
+            if (
+                gold_repeats_keys
+                and 0 < len(merged) < len(gold_df)
+                and calculate_columns
+                and all(col in gold_df.columns for col in calculate_columns)
+            ):
+                key_and_values = list(dict.fromkeys(merge_keys + list(calculate_columns)))
+                if not gold_df.drop_duplicates(subset=key_and_values).duplicated(subset=merge_keys).any():
+                    gold_matched_count = len(gold_df.merge(merged[merge_keys].drop_duplicates(), on=merge_keys, how='inner'))
             gold_unmatched_count = len(gold_df) - gold_matched_count
             if gold_unmatched_count > 0:
                 match_ratio = gold_matched_count / len(gold_df)

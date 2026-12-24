@@ -512,6 +512,30 @@ class ModelHardeningTests(unittest.TestCase):
         self.assertAlmostEqual(score("key,value\n" + "b,7.0\n" * 10), 0.25, places=6)
         self.assertEqual(score("key,value\na,9.0\nb,7.0\n"), 0.0)
 
+    def test_gold_keys_with_several_values_stay_one_to_one(self):
+        # Predictions keyed by true label: 40x(0,0), 10x(0,1), 40x(1,1), 10x(1,0)
+        cells = [("0,0", 40), ("0,1", 10), ("1,1", 40), ("1,0", 10)]
+        grouped = [row for row, count in cells for _ in range(count)]
+        interleaved = [row for i in range(40) for row, count in cells if i < count]
+        two_rows = "0,0\n1,1\n"
+        four_rows = "0,0\n0,1\n1,1\n1,0\n"
+        for name, rows, four_row_score in (("grouped", grouped, 0.02), ("interleaved", interleaved, 0.04)):
+            gold = self.write_csv(f"gold_{name}.csv", "label,pred\n" + "\n".join(rows) + "\n")
+            for text, expected in ((two_rows, 0.02), (four_rows, four_row_score)):
+                with self.subTest(order=name, rows=text.count("\n")):
+                    pred = self.write_csv("pred.csv", "label,pred\n" + text)
+                    res = compare_model(pred, gold, matched_columns=["label"], calculate_columns=["pred"], metric="accuracy")
+                    self.assertAlmostEqual(res["score"], expected, places=6)
+            self.assertEqual(
+                compare_model(gold, gold, matched_columns=["label"], calculate_columns=["pred"], metric="accuracy")["score"], 1.0
+            )
+
+        # One key with two values is enough to keep the whole file one to one
+        gold = self.write_csv("gold_mixed.csv", "key,value\na,5.0\na,6.0\na,5.0\nb,7.0\n")
+        pred = self.write_csv("pred_mixed.csv", "key,value\na,5.0\nb,7.0\n")
+        res = compare_model(pred, gold, matched_columns=["key"], calculate_columns=["value"], metric="mse", lower_bound=0, upper_bound=1)
+        self.assertAlmostEqual(res["score"], 0.5, places=6)
+
     def test_edge_cases_occurrence_column_nan_and_dtype_mismatch(self):
         # Input already contains a column named __occurrence__
         gold = self.write_csv("gold_occ.csv", "metric,__occurrence__,value\nA,10,1.0\nB,20,2.0\n")
