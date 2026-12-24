@@ -115,10 +115,20 @@ def calculate_similarity(s1: str, s2: str) -> float:
     return max(word_overlap, sequence if sequence >= 0.8 else 0.0)
 
 
+def _match_name(key: str) -> str:
+    """normalize_key, or the lowercased key when nothing is left of it (e.g. 'A', 'AN')."""
+    return normalize_key(key) or str(key).lower().strip()
+
+
 def find_matching_key(target_key: str, available_keys: list, strict_first: bool = True, fuzzy_threshold: float = 0.6,
                       siblings: list | None = None) -> str | None:
     """
     Find the best matching key from available_keys for target_key.
+
+    The same normalized name wins over a name that contains the other, which wins over a similar
+    name. Within each of these, the closest name is taken, so the order of the keys in the file
+    does not matter. A name made only of filler words is never matched by containment: its
+    normalized form is empty, and an empty string is part of every name.
 
     Args:
         target_key: The key we're looking for
@@ -136,28 +146,26 @@ def find_matching_key(target_key: str, available_keys: list, strict_first: bool 
     if strict_first and target_key in available_keys:
         return target_key
 
-    target_normalized = normalize_key(target_key)
+    target_name = _match_name(target_key)
     if siblings:
-        sibling_names = {normalize_key(key) for key in siblings if key != target_key}
-        sibling_names.discard(target_normalized)
-        available_keys = [key for key in available_keys if normalize_key(key) not in sibling_names]
+        sibling_names = {_match_name(key) for key in siblings if key != target_key}
+        sibling_names.discard(target_name)
+        available_keys = [key for key in available_keys if _match_name(key) not in sibling_names]
 
-    # Try normalized exact match
-    for avail_key in available_keys:
-        avail_normalized = normalize_key(avail_key)
-        if target_normalized in avail_normalized or avail_normalized in target_normalized:
-            return avail_key
+    def closeness(avail_key):
+        ratio = difflib.SequenceMatcher(None, target_name, _match_name(avail_key)).ratio()
+        return calculate_similarity(target_key, avail_key), ratio, avail_key
 
-    # Try fuzzy matching with similarity threshold
-    best_match = None
-    best_similarity = fuzzy_threshold  # Only accept matches above threshold
-    for avail_key in available_keys:
-        similarity = calculate_similarity(target_key, avail_key)
-        if similarity > best_similarity:
-            best_similarity = similarity
-            best_match = avail_key
+    def contains(avail_key):
+        target, avail = normalize_key(target_key), normalize_key(avail_key)
+        return bool(target and avail) and (target in avail or avail in target)
 
-    return best_match
+    candidates = (
+        [key for key in available_keys if _match_name(key) == target_name]
+        or [key for key in available_keys if contains(key)]
+        or [key for key in available_keys if calculate_similarity(target_key, key) > fuzzy_threshold]
+    )
+    return max(candidates, key=closeness, default=None)
 
 
 def count_nested_fields(threshold: dict) -> int:
