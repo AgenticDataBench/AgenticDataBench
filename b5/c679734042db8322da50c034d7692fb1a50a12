@@ -1,0 +1,28 @@
+.github/ISSUE_TEMPLATE/leaderboard_submission.yml
+  s_3ff30ad4892acf::t_9208b66d2f2c68 32-33
+README.md
+  s_3ff30ad4892acf::t_9f857ecda61d19 51
+.github/ISSUE_TEMPLATE/task_or_evaluator_bug.yml
+  s_3ff30ad4892acf::t_4d9a85fa4399bc 30-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "b5c679734042db8322da50c034d7692fb1a50a12",
+  "prompts": {},
+  "sessions": {
+    "s_3ff30ad4892acf": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "6b5c0e84-8c60-4a03-bde2-c13ba1774600",
+        "model": "gemini-4-neon-xhigh"
+      },
+      "human_author": "wendaizhou <wendaizhou.wdz@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_4d9a85fa4399bc": 2,
+    "t_9208b66d2f2c68": 2,
+    "t_9f857ecda61d19": 2
+  }
+}
