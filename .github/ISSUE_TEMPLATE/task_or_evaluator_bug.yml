@@ -27,7 +27,8 @@ body:
     attributes:
       label: Benchmark & Evaluator Version
       options:
-        - v1.2.3 (Latest - Dec 2026)
+        - v1.2.4 (Latest - Dec 2026)
+        - v1.2.3 (Dec 2026)
         - v1.2.2 (Dec 2026)
         - v1.2.1 (Dec 2026)
         - v1.2.0 (Dec 2026)
